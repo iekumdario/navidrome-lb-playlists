@@ -1,0 +1,82 @@
+// Builds the list of users to generate playlists for.
+//
+// Every user the plugin has been granted access to (plugin settings > users) is
+// enrolled automatically, using their Navidrome username as their ListenBrainz
+// username. Entries in the optional "users" config array override that per user.
+
+const { getUsers } = require("./host");
+
+const DEFAULTS = {
+  enabled: true,
+  statsSource: "navidrome",
+  weeklyJams: true,
+  dailyJams: true,
+  weeklyExploration: true,
+  topAllTime: true,
+  yearlyWrapped: true,
+  onRepeat: true,
+};
+
+/** Reads the "users" override array. Arrays/objects arrive as JSON strings. */
+function readOverrides() {
+  const raw = Config.get("users");
+  if (raw == null || raw === "") return [];
+  let parsed = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      console.error("Invalid 'users' config (not JSON): " + e + "; raw value: " + raw.slice(0, 200));
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) {
+    console.error("Invalid 'users' config (expected an array): " + JSON.stringify(parsed).slice(0, 200));
+    return [];
+  }
+  return parsed.filter((u) => u && typeof u.username === "string" && u.username.trim());
+}
+
+/** Drops empty strings so they don't overwrite defaults (e.g. a blank ListenBrainz username). */
+function compact(obj) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== "" && v != null) out[k] = v;
+  }
+  return out;
+}
+
+function getUserConfigs() {
+  const overrides = new Map();
+  for (const o of readOverrides()) overrides.set(o.username.trim().toLowerCase(), compact(o));
+
+  const result = [];
+  const seen = new Set();
+  for (const u of getUsers()) {
+    const key = u.userName.toLowerCase();
+    seen.add(key);
+    const cfg = Object.assign({}, DEFAULTS, { listenbrainzUser: u.userName }, overrides.get(key) || {});
+    cfg.username = u.userName;
+    if (cfg.enabled) result.push(cfg);
+  }
+
+  for (const [key, o] of overrides) {
+    if (!seen.has(key)) {
+      console.warn("Config entry for '" + o.username + "' ignored: the plugin has no access to that user (check the plugin's user permissions)");
+    }
+  }
+  return result;
+}
+
+/** Plugin-wide settings. Used as-is when the config has never been saved. */
+function getSettings() {
+  const prefix = Config.get("playlistPrefix");
+  const min = parseInt(Config.get("minMatches"), 10);
+  return {
+    // Missing (never saved, or field cleared in the UI) -> default prefix.
+    playlistPrefix: prefix == null ? "4U - " : String(prefix),
+    minMatches: Number.isFinite(min) && min >= 1 ? min : 10,
+  };
+}
+
+module.exports = { getUserConfigs, getSettings };

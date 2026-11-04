@@ -1,0 +1,91 @@
+# ListenBrainz Playlists for Navidrome
+
+A Navidrome plugin, written in JavaScript, that creates these playlists for each configured user:
+
+| Playlist | Source | Updated |
+|---|---|---|
+| Daily Jams, Weekly Jams, Weekly Exploration | ListenBrainz | when ListenBrainz publishes a new one |
+| Top 100 All Time, On Repeat | Navidrome or ListenBrainz (set per user) | once a month |
+| `<year>` Wrapped | Navidrome or ListenBrainz (set per user) | once a year |
+
+The plugin runs once a day at 06:00, server time, and only rewrites a playlist when there's something new:
+
+- **"Created for you" playlists:** imported as soon as ListenBrainz publishes one the plugin hasn't imported yet. A late Weekly Jams is picked up the day it appears.
+- **Monthly and yearly playlists:** built once per month or year. With the ListenBrainz source, they're only built once the stats cover the expected period: On Repeat needs last month, Wrapped needs last year, and Top 100 needs stats computed this month. ListenBrainz stats often lag by a couple of weeks. Until they catch up, the plugin logs the period the stats still cover and checks again the next day.
+
+ListenBrainz requests per user per day: 2 (account check + playlist list). Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
+
+Wrapped year boundaries are UTC.
+
+Songs from ListenBrainz are mapped to your library with Navidrome's matcher service. It tries the MusicBrainz ID first, then ISRC, then a fuzzy title match. Songs that aren't in your library are skipped.
+
+## Layout
+
+```
+manifest.json        plugin metadata, permissions, config schema (rendered as a form in the UI)
+src/index.d.ts       exports + imported Navidrome host functions (needed by extism-js)
+src/index.js         nd_on_init / nd_scheduler_callback entry points
+src/host.js          JSON wrappers around Navidrome host functions
+src/listenbrainz.js  ListenBrainz API client
+src/navidrome.js     playlist upsert, matching, play-count aggregation
+src/jobs.js          playlist generators and their cron schedules
+src/config.js        reads the per-user settings
+src/base64.js        UTF-8/base64 helpers (no Buffer in the WASM runtime)
+```
+
+## Prerequisites
+
+1. **Node.js**: used only to bundle the code and run the build scripts.
+2. **extism-js**: the compiler that turns the JavaScript bundle into WASM. See https://github.com/extism/js-pdk.
+   On Windows, install [7-Zip](https://www.7-zip.org/), then download `install-windows.ps1` from the js-pdk repo and run:
+   `powershell -executionpolicy bypass -File .\install-windows.ps1`
+3. **Binaryen**: `wasm-merge` and `wasm-opt` must be on your `PATH`. Download them from https://github.com/WebAssembly/binaryen/releases.
+4. **Navidrome** with plugin support. The `matcher` and `scrobbleRetriever` services are recent additions, so use a current release.
+
+Check the install with `extism-js --help`.
+
+## Build
+
+```sh
+npm install
+npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
+```
+
+## Install and configure
+
+1. Turn plugins on in `navidrome.toml`:
+   ```toml
+   [Plugins]
+   Enabled = true
+   AutoReload = true    # handy while developing
+   LogLevel = "debug"
+   ```
+   You can use environment variables instead: `ND_PLUGINS_ENABLED=true`, and so on.
+2. Copy `dist/lb-playlists.ndp` into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID.
+3. In the Navidrome web UI, open the plugin settings. Turn on "Allow all users" or pick specific users, then enable the plugin.
+
+Two plugin-wide settings apply to all users:
+
+- **Playlist name prefix** (default `4U - `) is added to every generated playlist name, so they sort together. Changing it renames each existing playlist the next time it's updated.
+- **Minimum songs to update a playlist** (default 10): if fewer songs than this are found in the library, the existing playlist is left unchanged and a warning is logged.
+
+Every user the plugin can access is enrolled automatically. Their Navidrome username is used as their ListenBrainz username, all playlists are on, and Top 100, Wrapped and On Repeat use Navidrome listening data. Add a **per-user override** only when a user needs something different: another ListenBrainz username, a token for a private profile, ListenBrainz listening data, fewer playlists, or no playlists at all ("Generate playlists for this user" off).
+
+If a user's ListenBrainz account doesn't exist, the plugin logs a warning and skips that user's ListenBrainz-based playlists for 7 days. Their Navidrome-based playlists still run. Setting a different ListenBrainz username in an override triggers a new check on the next run. This result is kept in the plugin's KV store because plugins can't write to their own config.
+
+About 30 seconds after the plugin is enabled, it runs every generator once. After that it follows the schedules above.
+
+## Debugging
+
+- **Logs:** all `console.*` output goes to Navidrome's log, tagged `plugin=lb-playlists`. Filter on that tag.
+- **Fast iteration:** with `AutoReload = true`, run `npm run package` and copy the `.ndp` again. Navidrome reloads the plugin, which runs `nd_on_init` and triggers the 30-second initial run.
+- **Testing logic:** the WASM runtime can't run under Node, but the modules are plain CommonJS. You can unit-test them in Node by stubbing the `Host`, `Memory` and `Config` globals.
+- **Runtime limits:** ES2020 only. There's no `setTimeout`, no Node or browser APIs, and HTTP calls are synchronous through Navidrome's `http_send`.
+
+## Known limitations and open questions
+
+- **Smart playlists:** a plugin can't create Navidrome smart playlists, because neither the Subsonic API nor the plugin host services support playlist rules. Instead, the "Navidrome" stats source reads play history through the `scrobbleRetriever` service and rewrites normal playlists on a schedule.
+- **ListenBrainz Wrapped:** ListenBrainz stats only cover the previous calendar year. With the Navidrome source, Wrapped is also backfilled for every earlier year in the user's history.
+- **On Repeat:** with the ListenBrainz source, this uses the previous calendar month. With the Navidrome source, it uses the last 30 days.
+- **Configuration access:** only admins can edit plugin settings, so users can't choose their own playlists.
+- **Long runs:** a large library or many users could make one scheduler callback slow. If that happens, move the per-user work into the `taskqueue` service.

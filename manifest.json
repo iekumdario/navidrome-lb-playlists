@@ -1,0 +1,152 @@
+{
+  "name": "ListenBrainz Playlists",
+  "author": "Jose",
+  "version": "0.1.0",
+  "description": "Imports ListenBrainz Weekly Jams, Daily Jams and Weekly Exploration, and generates Top 100, yearly Wrapped and On Repeat playlists from Navidrome or ListenBrainz listening data.",
+  "permissions": {
+    "http": {
+      "reason": "Fetch playlists and listening statistics from the ListenBrainz API",
+      "requiredHosts": ["api.listenbrainz.org"]
+    },
+    "scheduler": {
+      "reason": "Refresh playlists daily, weekly, monthly and yearly"
+    },
+    "users": {
+      "reason": "Create playlists on behalf of configured users"
+    },
+    "subsonicapi": {
+      "reason": "Create and update playlists through the Subsonic API"
+    },
+    "library": {
+      "reason": "Required by the matcher service"
+    },
+    "matcher": {
+      "reason": "Match ListenBrainz recordings to songs in the library"
+    },
+    "scrobbleRetriever": {
+      "reason": "Read Navidrome play history to build Top 100, Wrapped and On Repeat playlists"
+    },
+    "kvstore": {
+      "reason": "Remember which playlist belongs to which user and generator",
+      "maxSize": "1MB"
+    }
+  },
+  "config": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "playlistPrefix": {
+          "type": "string",
+          "title": "Playlist name prefix",
+          "description": "Added to the start of every generated playlist name, so they're grouped together and easy to recognize. Leave empty for no prefix.",
+          "default": "4U - "
+        },
+        "minMatches": {
+          "type": "integer",
+          "title": "Minimum songs to update a playlist",
+          "description": "A playlist is only created or updated when at least this many songs are found in the library. Otherwise the existing playlist is left as it is.",
+          "minimum": 1,
+          "default": 10
+        },
+        "users": {
+          "type": "array",
+          "title": "Per-user overrides",
+          "description": "Optional. Every user the plugin has access to is enrolled automatically, using their Navidrome username as their ListenBrainz username, with all playlists on and Navidrome listening data. Add an entry only to change that for a user.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string",
+                "title": "Navidrome username",
+                "minLength": 1
+              },
+              "enabled": {
+                "type": "boolean",
+                "title": "Generate playlists for this user",
+                "default": true
+              },
+              "listenbrainzUser": {
+                "type": "string",
+                "title": "ListenBrainz username (if different)"
+              },
+              "listenbrainzToken": {
+                "type": "string",
+                "title": "ListenBrainz token (optional)",
+                "description": "Only needed if the user's ListenBrainz data is private"
+              },
+              "statsSource": {
+                "type": "string",
+                "title": "Listening data for Top 100 / Wrapped / On Repeat",
+                "enum": ["navidrome", "listenbrainz"],
+                "default": "navidrome"
+              },
+              "weeklyJams": { "type": "boolean", "title": "Weekly Jams", "default": true },
+              "dailyJams": { "type": "boolean", "title": "Daily Jams", "default": true },
+              "weeklyExploration": { "type": "boolean", "title": "Weekly Exploration", "default": true },
+              "topAllTime": { "type": "boolean", "title": "Top 100 all time", "default": true },
+              "yearlyWrapped": { "type": "boolean", "title": "Yearly Wrapped", "default": true },
+              "onRepeat": { "type": "boolean", "title": "On Repeat", "default": true }
+            },
+            "required": ["username"]
+          }
+        }
+      }
+    },
+    "uiSchema": {
+      "type": "VerticalLayout",
+      "elements": [
+        {
+          "type": "HorizontalLayout",
+          "elements": [
+            { "type": "Control", "scope": "#/properties/playlistPrefix" },
+            { "type": "Control", "scope": "#/properties/minMatches" }
+          ]
+        },
+        {
+          "type": "Control",
+          "scope": "#/properties/users",
+          "options": {
+            "elementLabelProp": "username",
+            "detail": {
+              "type": "VerticalLayout",
+              "elements": [
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/username" },
+                    { "type": "Control", "scope": "#/properties/enabled" }
+                  ]
+                },
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/listenbrainzUser" },
+                    { "type": "Control", "scope": "#/properties/listenbrainzToken", "options": { "format": "password" } }
+                  ]
+                },
+                { "type": "Control", "scope": "#/properties/statsSource" },
+                { "type": "Label", "text": "Playlists" },
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/dailyJams" },
+                    { "type": "Control", "scope": "#/properties/weeklyJams" },
+                    { "type": "Control", "scope": "#/properties/weeklyExploration" }
+                  ]
+                },
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/topAllTime" },
+                    { "type": "Control", "scope": "#/properties/yearlyWrapped" },
+                    { "type": "Control", "scope": "#/properties/onRepeat" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
