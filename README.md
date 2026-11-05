@@ -75,6 +75,8 @@ If a user's ListenBrainz account doesn't exist, the plugin logs a warning and sk
 
 About 30 seconds after the plugin is enabled, it runs every generator once. After that it follows the schedules above.
 
+That first run (and the first run after re-enabling the plugin) also builds a Wrapped playlist for every earlier year the user has plays in, from the year before last back to the year of their first play. Years that already have a playlist are left alone, and years without plays are skipped. This backfill needs the Navidrome source.
+
 ## Debugging
 
 - **Logs:** all `console.*` output goes to Navidrome's log, tagged `plugin=lb-playlists`. Filter on that tag.
@@ -85,7 +87,7 @@ About 30 seconds after the plugin is enabled, it runs every generator once. Afte
 ## Known limitations and open questions
 
 - **Smart playlists:** a plugin can't create Navidrome smart playlists, because neither the Subsonic API nor the plugin host services support playlist rules. Instead, the "Navidrome" stats source reads play history through the `scrobbleRetriever` service and rewrites normal playlists on a schedule.
-- **ListenBrainz Wrapped:** ListenBrainz stats only cover the previous calendar year. With the Navidrome source, Wrapped is also backfilled for every earlier year in the user's history.
+- **ListenBrainz Wrapped:** ListenBrainz stats only cover the previous calendar year. With the Navidrome source, Wrapped is also backfilled for every earlier year in the user's history (see above). ListenBrainz offers no stats for older years, so the ListenBrainz source can't backfill.
 - **On Repeat:** with the ListenBrainz source, this uses the previous calendar month. With the Navidrome source, it uses the last 30 days.
 - **Configuration access:** only admins can edit plugin settings, so users can't choose their own playlists.
 - **Long runs:** a large library or many users could make one scheduler callback slow. If that happens, move the per-user work into the `taskqueue` service.

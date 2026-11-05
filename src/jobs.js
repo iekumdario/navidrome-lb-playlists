@@ -154,16 +154,7 @@ const PERIODIC = {
         saveWrapped(ctx, user, lastYear, ids);
         return true;
       }
-      // Navidrome source: last year, plus a one-time backfill of earlier years.
       saveWrapped(ctx, user, lastYear, nd.topPlayed(user.username, ...yearBounds(lastYear), 100));
-      const first = nd.firstScrobbleTimestamp(user.username);
-      if (first != null) {
-        for (let y = new Date(first * 1000).getUTCFullYear(); y < lastYear; y++) {
-          if (!host.kvGet("playlist:" + user.username + ":wrapped:" + y)) {
-            saveWrapped(ctx, user, y, nd.topPlayed(user.username, ...yearBounds(y), 100));
-          }
-        }
-      }
       return true;
     },
   },
@@ -177,6 +168,35 @@ function saveWrapped(ctx, user, year, ids) {
   if (ids.length) {
     save(ctx, user, "wrapped:" + year, year + " Wrapped", ids, "Most played songs of " + year);
   }
+}
+
+// ---- Wrapped backfill ---------------------------------------------------------------------
+// Builds "<year> Wrapped" for every earlier year that has listening data, walking back from the
+// year before last down to the year of the user's first play. Runs on the first run for a user and again after the
+// plugin is (re-)enabled (nd_on_init calls resetBackfill). Years that already have a playlist are
+// skipped, so repeating it is cheap. Only the Navidrome source can do this: ListenBrainz stats
+// expose just the previous calendar year.
+
+const BACKFILL = "wrappedBackfill";
+
+function runWrappedBackfill(flag, user, ctx) {
+  if (user.statsSource !== "navidrome") return;
+  const state = getState(user, BACKFILL);
+  if (state.done) return;
+
+  const first = nd.firstScrobbleTimestamp(user.username);
+  const earliest = first == null ? Infinity : new Date(first * 1000).getUTCFullYear();
+  for (let y = ctx.cal.year - 2; y >= earliest; y--) {
+    if (host.kvGet("playlist:" + user.username + ":wrapped:" + y)) continue;
+    const ids = nd.topPlayed(user.username, ...yearBounds(y), 100);
+    saveWrapped(ctx, user, y, ids); // empty years are skipped; a gap doesn't hide earlier years
+  }
+  setState(user, BACKFILL, { done: true, at: ctx.cal.now });
+}
+
+/** Makes the next run backfill Wrapped again (called when the plugin is loaded). */
+function resetBackfill(users) {
+  for (const user of users) host.kvDelete(stateKey(user, BACKFILL));
 }
 
 function runPeriodic(flag, user, ctx) {
@@ -233,6 +253,7 @@ function listenBrainzAvailable(user, cache) {
 const GENERATORS = [
   ...Object.keys(CREATED_FOR).map((flag) => [flag, importCreatedFor]),
   ...Object.keys(PERIODIC).map((flag) => [flag, runPeriodic]),
+  ["yearlyWrapped", runWrappedBackfill],
 ];
 
 /**
@@ -267,4 +288,4 @@ function runDaily(users, settings, nowMs = Date.now()) {
   }
 }
 
-module.exports = { runDaily, calendar };
+module.exports = { runDaily, resetBackfill, calendar };

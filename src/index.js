@@ -4,7 +4,7 @@
 
 const host = require("./host");
 const { getUserConfigs, getSettings } = require("./config");
-const { runDaily } = require("./jobs");
+const { runDaily, resetBackfill } = require("./jobs");
 
 const PREFIX = "lbp-";
 const DAILY = PREFIX + "daily";
@@ -27,6 +27,12 @@ function nd_on_init() {
     tryCancel(DAILY); // avoid duplicates when the plugin reloads
     host.scheduleRecurring(DAILY, DAILY_CRON, "daily");
     console.info("Scheduled " + DAILY + " (" + DAILY_CRON + ")");
+    // Rebuild any missing earlier-year Wrapped playlists (first run, or the plugin was re-enabled).
+    try {
+      resetBackfill(getUserConfigs());
+    } catch (e) {
+      console.warn("Could not reset Wrapped backfill: " + e);
+    }
     // Populate playlists shortly after the plugin is enabled, instead of waiting for the first cron.
     host.scheduleOneTime(INITIAL_RUN, 30, "daily");
     Host.outputString(JSON.stringify({}));
