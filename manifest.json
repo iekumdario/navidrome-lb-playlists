@@ -76,9 +76,27 @@
               },
               "statsSource": {
                 "type": "string",
-                "title": "Listening data for Top 100 / Wrapped / On Repeat",
+                "title": "Listening data (default for Top 100 / Wrapped / On Repeat)",
                 "enum": ["navidrome", "listenbrainz"],
                 "default": "navidrome"
+              },
+              "topAllTimeSource": {
+                "type": "string",
+                "title": "Top 100 listening data",
+                "description": "Leave empty to use the default above.",
+                "enum": ["", "navidrome", "listenbrainz"]
+              },
+              "yearlyWrappedSource": {
+                "type": "string",
+                "title": "Wrapped listening data",
+                "description": "Leave empty to use the default above.",
+                "enum": ["", "navidrome", "listenbrainz"]
+              },
+              "onRepeatSource": {
+                "type": "string",
+                "title": "On Repeat listening data",
+                "description": "Leave empty to use the default above.",
+                "enum": ["", "navidrome", "listenbrainz"]
               },
               "weeklyJams": { "type": "boolean", "title": "Weekly Jams", "default": true },
               "dailyJams": { "type": "boolean", "title": "Daily Jams", "default": true },
@@ -125,6 +143,14 @@
                   ]
                 },
                 { "type": "Control", "scope": "#/properties/statsSource" },
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/topAllTimeSource" },
+                    { "type": "Control", "scope": "#/properties/yearlyWrappedSource" },
+                    { "type": "Control", "scope": "#/properties/onRepeatSource" }
+                  ]
+                },
                 { "type": "Label", "text": "Playlists" },
                 {
                   "type": "HorizontalLayout",
