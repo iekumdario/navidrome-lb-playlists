@@ -180,7 +180,7 @@ function saveWrapped(ctx, user, year, ids) {
 const BACKFILL = "wrappedBackfill";
 
 function runWrappedBackfill(flag, user, ctx) {
-  if (user.statsSource !== "navidrome") return;
+  if ((user.yearlyWrappedSource || user.statsSource) !== "navidrome") return; // per-playlist source, if set
   const state = getState(user, BACKFILL);
   if (state.done) return;
 
