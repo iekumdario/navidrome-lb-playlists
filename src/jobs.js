@@ -41,6 +41,9 @@ function calendar(nowMs) {
 
 // ---- State --------------------------------------------------------------------------
 
+/** Data source ("navidrome" | "listenbrainz") for a Top 100 / Wrapped / On Repeat playlist. */
+const sourceOf = (user, flag) => user[flag + "Source"];
+
 const stateKey = (user, gen) => "state:" + user.username + ":" + gen;
 const getState = (user, gen) => host.kvGet(stateKey(user, gen)) || {};
 const setState = (user, gen, value) => host.kvSet(stateKey(user, gen), value);
@@ -118,7 +121,7 @@ const PERIODIC = {
     run(user, ctx) {
       const { cal } = ctx;
       const ids =
-        user.statsSource === "listenbrainz"
+        sourceOf(user, "topAllTime") === "listenbrainz"
           ? lbTopSongs(user, "all_time", 100, (s) => s.lastUpdated >= cal.startOfMonth, "Top 100")
           : nd.topPlayed(user.username, undefined, undefined, 100);
       if (!ids) return false;
@@ -133,7 +136,7 @@ const PERIODIC = {
       const { cal } = ctx;
       // ListenBrainz "month" = previous calendar month; Navidrome = rolling 30 days.
       const ids =
-        user.statsSource === "listenbrainz"
+        sourceOf(user, "onRepeat") === "listenbrainz"
           ? lbTopSongs(user, "month", 50, (s) => s.fromTs === cal.startOfPrevMonth, "On Repeat")
           : nd.topPlayed(user.username, cal.now - 30 * DAY, cal.now, 50);
       if (!ids) return false;
@@ -147,7 +150,7 @@ const PERIODIC = {
     run(user, ctx) {
       const { cal } = ctx;
       const lastYear = cal.year - 1;
-      if (user.statsSource === "listenbrainz") {
+      if (sourceOf(user, "yearlyWrapped") === "listenbrainz") {
         // ListenBrainz stats only expose the previous calendar year ("year").
         const ids = lbTopSongs(user, "year", 100, (s) => s.fromTs === cal.startOfPrevYear, "Wrapped");
         if (!ids) return false;
@@ -184,9 +187,10 @@ function runPeriodic(flag, user, ctx) {
   const period = gen.period(ctx.cal);
   const state = getState(user, flag);
   // Regenerate if this period hasn't been done yet, or the user switched data source.
-  if (state.period === period && state.source === user.statsSource) return;
+  const source = sourceOf(user, flag);
+  if (state.period === period && state.source === source) return;
   if (gen.run(user, ctx)) {
-    setState(user, flag, { period, source: user.statsSource, at: ctx.cal.now });
+    setState(user, flag, { period, source, at: ctx.cal.now });
   }
 }
 
@@ -200,7 +204,7 @@ function runPeriodic(flag, user, ctx) {
 const MISSING_TTL = 7 * DAY;
 
 function needsListenBrainz(user, flag) {
-  return flag in CREATED_FOR || user.statsSource === "listenbrainz";
+  return flag in CREATED_FOR || sourceOf(user, flag) === "listenbrainz";
 }
 
 /** Returns true if the user's ListenBrainz account is usable. Cached per run in `cache`. */

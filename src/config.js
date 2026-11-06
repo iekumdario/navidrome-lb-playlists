@@ -46,6 +46,9 @@ function compact(obj) {
   return out;
 }
 
+const SOURCES = ["navidrome", "listenbrainz"];
+const SOURCE_FLAGS = ["topAllTime", "yearlyWrapped", "onRepeat"];
+
 function getUserConfigs() {
   const overrides = new Map();
   for (const o of readOverrides()) overrides.set(o.username.trim().toLowerCase(), compact(o));
@@ -57,6 +60,11 @@ function getUserConfigs() {
     seen.add(key);
     const cfg = Object.assign({}, DEFAULTS, { listenbrainzUser: u.userName }, overrides.get(key) || {});
     cfg.username = u.userName;
+    // Each of Top 100 / Wrapped / On Repeat can have its own source; unset ones follow statsSource.
+    for (const flag of SOURCE_FLAGS) {
+      const key = flag + "Source";
+      cfg[key] = SOURCES.includes(cfg[key]) ? cfg[key] : cfg.statsSource;
+    }
     if (cfg.enabled) result.push(cfg);
   }
 
