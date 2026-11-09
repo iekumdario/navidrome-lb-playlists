@@ -11,7 +11,13 @@ function call(name, request) {
   if (!fn) throw new Error("host function not available: " + name);
   const mem = Memory.fromString(JSON.stringify(request || {}));
   const respOffset = fn(mem.offset);
-  const resp = JSON.parse(Memory.find(respOffset).readString() || "{}");
+  // Plugin memory blocks live until the whole plugin call ends unless freed, and one daily run
+  // makes dozens of host calls with large responses. Free both blocks as soon as they're read.
+  mem.free();
+  const out = Memory.find(respOffset);
+  const text = out ? out.readString() : "";
+  if (out) out.free();
+  const resp = JSON.parse(text || "{}");
   if (resp.error) throw new Error(name + ": " + resp.error);
   return resp;
 }
