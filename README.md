@@ -40,13 +40,14 @@ src/base64.js        UTF-8/base64 helpers (no Buffer in the WASM runtime)
 ## Prerequisites
 
 1. **Node.js**: used only to bundle the code and run the build scripts.
-2. **extism-js**: the compiler that turns the JavaScript bundle into WASM. See https://github.com/extism/js-pdk.
+2. **extism-js 1.7.0**: the compiler that turns the JavaScript bundle into WASM. Releases are at https://github.com/extism/js-pdk/releases.
+   Use the same version as CI (`EXTISM_JS_VERSION` in `.github/workflows/ci.yml`): older versions, such as 1.2, built plugins that crashed with `wasm error: unreachable`.
    On Windows, install [7-Zip](https://www.7-zip.org/), then download `install-windows.ps1` from the js-pdk repo and run:
    `powershell -executionpolicy bypass -File .\install-windows.ps1`
 3. **Binaryen**: `wasm-merge` and `wasm-opt` must be on your `PATH`. Download them from https://github.com/WebAssembly/binaryen/releases.
 4. **Navidrome** with plugin support. The `matcher` and `scrobbleRetriever` services are recent additions, so use a current release.
 
-Check the install with `extism-js --help`.
+Check the install with `extism-js --version`.
 
 ## Build
 
