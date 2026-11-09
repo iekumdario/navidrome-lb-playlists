@@ -13,9 +13,16 @@ const TARGET = 25; // songs in the playlist
 const ARTIST_SHARE = 13; // roughly half of TARGET comes from artists, the rest from genres
 const MIN_SECONDS = 60; // skips intros, skits and hidden tracks
 const ALBUMS_PER_ARTIST = 3; // albums opened per sampled artist while looking for unplayed songs
-const GENRE_FETCH = 100; // random songs requested per sampled genre
-const ALBUM_PAGE = 500; // Subsonic maximum
-const MAX_ALBUM_PAGES = 4;
+const GENRE_FETCH = 40; // random songs requested per sampled genre
+// Kept small on purpose: every response is parsed inside the plugin's limited memory.
+const ALBUM_PAGE = 100;
+const MAX_ALBUM_PAGES = 10;
+
+/** Subsonic call with a debug line first, so a crash in the runtime shows which call it was. */
+function call(endpoint, username, params) {
+  console.debug("Library Exploration: " + endpoint + " " + JSON.stringify(params));
+  return host.subsonic(endpoint, username, params);
+}
 
 const asArray = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 
@@ -46,7 +53,7 @@ function tasteProfile(username) {
   const artists = new Map();
   const genres = new Set();
   for (let page = 0; page < MAX_ALBUM_PAGES && artists.size < TOP_ARTISTS; page++) {
-    const resp = host.subsonic("getAlbumList2", username, { type: "frequent", size: ALBUM_PAGE, offset: page * ALBUM_PAGE });
+    const resp = call("getAlbumList2", username, { type: "frequent", size: ALBUM_PAGE, offset: page * ALBUM_PAGE });
     const albums = asArray(resp.albumList2 && resp.albumList2.album);
     for (const a of albums) {
       if (artists.size >= TOP_ARTISTS && !artists.has(a.artistId)) continue;
@@ -60,11 +67,11 @@ function tasteProfile(username) {
 
 /** Unplayed songs by an artist, from a few random albums. */
 function artistCandidates(username, artist, rng) {
-  const resp = host.subsonic("getArtist", username, { id: artist.id });
+  const resp = call("getArtist", username, { id: artist.id });
   const albums = shuffle(asArray(resp.artist && resp.artist.album), rng).slice(0, ALBUMS_PER_ARTIST);
   const songs = [];
   for (const album of albums) {
-    const full = host.subsonic("getAlbum", username, { id: album.id });
+    const full = call("getAlbum", username, { id: album.id });
     songs.push(...asArray(full.album && full.album.song).filter(isCandidate));
   }
   return shuffle(songs, rng);
@@ -72,7 +79,7 @@ function artistCandidates(username, artist, rng) {
 
 /** Unplayed songs in a genre. */
 function genreCandidates(username, genre, rng) {
-  const resp = host.subsonic("getRandomSongs", username, { genre, size: GENRE_FETCH });
+  const resp = call("getRandomSongs", username, { genre, size: GENRE_FETCH });
   return shuffle(asArray(resp.randomSongs && resp.randomSongs.song).filter(isCandidate), rng);
 }
 
@@ -101,12 +108,16 @@ function roundRobin(lists, n, seen) {
  * `rng` is injectable for tests.
  */
 function pickSongs(username, rng = Math.random) {
+  console.info("Library Exploration: reading top albums for " + username);
   const profile = tasteProfile(username);
+  console.info("Library Exploration: " + profile.artists.length + " top artists, " + profile.genres.length + " genres");
   if (!profile.artists.length) return null;
 
   const artists = sample(profile.artists, PICK_ARTISTS, rng);
   const genres = sample(profile.genres, PICK_GENRES, rng);
+  console.info("Library Exploration: looking for unplayed songs by " + artists.length + " artists");
   const artistLists = artists.map((a) => artistCandidates(username, a, rng));
+  console.info("Library Exploration: looking for unplayed songs in " + genres.length + " genres");
   const genreLists = genres.map((g) => genreCandidates(username, g, rng));
 
   const seen = new Set();
