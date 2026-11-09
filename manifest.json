@@ -72,7 +72,7 @@
               "listenbrainzToken": {
                 "type": "string",
                 "title": "ListenBrainz token (optional)",
-                "description": "Only needed if the user's ListenBrainz data is private"
+                "description": "Optional. Might help if listenbrainz sourced playlists are not being generated"
               },
               "statsSource": {
                 "type": "string",

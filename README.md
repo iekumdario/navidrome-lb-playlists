@@ -69,7 +69,7 @@ Two plugin-wide settings apply to all users:
 - **Playlist name prefix** (default `4U - `) is added to every generated playlist name, so they sort together. Changing it renames each existing playlist the next time it's updated.
 - **Minimum songs to update a playlist** (default 10): if fewer songs than this are found in the library, the existing playlist is left unchanged and a warning is logged.
 
-Every user the plugin can access is enrolled automatically. Their Navidrome username is used as their ListenBrainz username, all playlists are on, and Top 100, Wrapped and On Repeat use Navidrome listening data. Add a **per-user override** only when a user needs something different: another ListenBrainz username, a token for a private profile, ListenBrainz listening data, fewer playlists, or no playlists at all ("Generate playlists for this user" off).
+Every user the plugin can access is enrolled automatically. Their Navidrome username is used as their ListenBrainz username, all playlists are on, and Top 100, Wrapped and On Repeat use Navidrome listening data. Add a **per-user override** only when a user needs something different: another ListenBrainz username, ListenBrainz listening data, fewer playlists, or no playlists at all ("Generate playlists for this user" off).
 
 The listening data setting is a default for Top 100, Wrapped and On Repeat. Each of the three also has its own "listening data" field in the override. Leave it empty to follow the default, or set it to mix sources (for example, Wrapped from ListenBrainz and On Repeat from Navidrome). Changing a playlist's source rebuilds it on the next run.
 
