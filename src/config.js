@@ -15,6 +15,7 @@ const DEFAULTS = {
   topAllTime: true,
   yearlyWrapped: true,
   onRepeat: true,
+  libraryExploration: true,
 };
 
 /** Reads the "users" override array. Arrays/objects arrive as JSON strings. */

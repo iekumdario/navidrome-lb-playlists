@@ -16,6 +16,7 @@
 const lb = require("./listenbrainz");
 const nd = require("./navidrome");
 const host = require("./host");
+const { pickSongs } = require("./exploration");
 
 const DAY = 24 * 60 * 60;
 const OVERFETCH = 2; // request extra songs from stats so unmatched ones don't shrink the playlist
@@ -25,6 +26,14 @@ const OVERFETCH = 2; // request extra songs from stats so unmatched ones don't s
 const utc = (y, m) => Date.UTC(y, m, 1) / 1000; // m is 0-based and may overflow
 const fmtDay = (ts) => new Date(ts * 1000).toISOString().slice(0, 10);
 
+/** ISO 8601 week as "YYYY-Www" (weeks start on Monday, UTC). */
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); // Thursday of this week decides the year
+  const week = Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+  return t.getUTCFullYear() + "-W" + String(week).padStart(2, "0");
+}
+
 function calendar(nowMs) {
   const d = new Date(nowMs);
   const y = d.getUTCFullYear();
@@ -33,6 +42,7 @@ function calendar(nowMs) {
     now: Math.floor(nowMs / 1000),
     year: y,
     monthKey: d.toISOString().slice(0, 7), // "2026-11"
+    weekKey: isoWeek(d), // "2026-W45"
     startOfMonth: utc(y, m),
     startOfPrevMonth: utc(y, m - 1),
     startOfPrevYear: Date.UTC(y - 1, 0, 1) / 1000,
@@ -141,6 +151,19 @@ const PERIODIC = {
           : nd.topPlayed(user.username, cal.now - 30 * DAY, cal.now, 50);
       if (!ids) return false;
       save(ctx, user, "onRepeat", "On Repeat", ids, "Most played songs of the last month");
+      return true;
+    },
+  },
+
+  libraryExploration: {
+    period: (cal) => cal.weekKey,
+    run(user, ctx) {
+      const ids = pickSongs(user.username);
+      if (!ids) {
+        console.info("Library Exploration: " + user.username + " has no play history yet; will retry tomorrow");
+        return false;
+      }
+      save(ctx, user, "libraryExploration", "Library Exploration", ids, "Songs you haven't played, similar to what you listen to");
       return true;
     },
   },

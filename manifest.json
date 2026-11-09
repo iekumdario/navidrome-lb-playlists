@@ -103,7 +103,8 @@
               "weeklyExploration": { "type": "boolean", "title": "Weekly Exploration", "default": true },
               "topAllTime": { "type": "boolean", "title": "Top 100 all time", "default": true },
               "yearlyWrapped": { "type": "boolean", "title": "Yearly Wrapped", "default": true },
-              "onRepeat": { "type": "boolean", "title": "On Repeat", "default": true }
+              "onRepeat": { "type": "boolean", "title": "On Repeat", "default": true },
+              "libraryExploration": { "type": "boolean", "title": "Library Exploration", "default": true }
             },
             "required": ["username"]
           }
@@ -167,7 +168,8 @@
                     { "type": "Control", "scope": "#/properties/yearlyWrapped" },
                     { "type": "Control", "scope": "#/properties/onRepeat" }
                   ]
-                }
+                },
+                { "type": "Control", "scope": "#/properties/libraryExploration" }
               ]
             }
           }

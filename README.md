@@ -7,6 +7,7 @@ A Navidrome plugin, written in JavaScript, that creates these playlists for each
 | Daily Jams, Weekly Jams, Weekly Exploration | ListenBrainz | when ListenBrainz publishes a new one |
 | Top 100 All Time, On Repeat | Navidrome or ListenBrainz (set per user) | once a month |
 | `<year>` Wrapped | Navidrome or ListenBrainz (set per user) | once a year |
+| Library Exploration | Navidrome | once a week |
 
 The plugin runs once a day at 06:00, server time, and only rewrites a playlist when there's something new:
 
@@ -19,6 +20,8 @@ Wrapped year boundaries are UTC.
 
 Songs from ListenBrainz are mapped to your library with Navidrome's matcher service. It tries the MusicBrainz ID first, then ISRC, then a fuzzy title match. Songs that aren't in your library are skipped.
 
+**Library Exploration** is made from Navidrome data only. It takes the user's 50 most played artists and the genres of their most played albums, samples 10 artists and 10 genres at random, and picks 25 songs the user has never played (longer than 60 seconds): about half from the sampled artists and half from the sampled genres. It makes about 40 local Subsonic calls per user per week and no ListenBrainz requests. A user with no play history yet is retried daily. Turn it off per user with the "Library Exploration" override.
+
 ## Layout
 
 ```
@@ -29,6 +32,7 @@ src/host.js          JSON wrappers around Navidrome host functions
 src/listenbrainz.js  ListenBrainz API client
 src/navidrome.js     playlist upsert, matching, play-count aggregation
 src/jobs.js          playlist generators and their cron schedules
+src/exploration.js   picks songs for Library Exploration
 src/config.js        reads the per-user settings
 src/base64.js        UTF-8/base64 helpers (no Buffer in the WASM runtime)
 ```

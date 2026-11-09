@@ -1,0 +1,120 @@
+// "Library Exploration": unplayed songs close to what the user already listens to.
+//
+// Taste profile = the user's most played artists and their genres (from Navidrome, via the
+// Subsonic API). Each run samples some of them and picks songs the user has never played, half
+// from the sampled artists and half from the sampled genres.
+
+const host = require("./host");
+
+const TOP_ARTISTS = 50; // size of the taste profile
+const PICK_ARTISTS = 10; // artists sampled per run
+const PICK_GENRES = 10; // genres sampled per run
+const TARGET = 25; // songs in the playlist
+const ARTIST_SHARE = 13; // roughly half of TARGET comes from artists, the rest from genres
+const MIN_SECONDS = 60; // skips intros, skits and hidden tracks
+const ALBUMS_PER_ARTIST = 3; // albums opened per sampled artist while looking for unplayed songs
+const GENRE_FETCH = 100; // random songs requested per sampled genre
+const ALBUM_PAGE = 500; // Subsonic maximum
+const MAX_ALBUM_PAGES = 4;
+
+const asArray = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
+
+function shuffle(list, rng) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const sample = (list, n, rng) => shuffle(list, rng).slice(0, n);
+
+/** Navidrome omits playCount (and "played") for songs that were never played. */
+const isCandidate = (s) => s && s.id && !s.playCount && !s.played && (s.duration || 0) > MIN_SECONDS;
+
+function albumGenres(album) {
+  const named = asArray(album.genres).map((g) => g && g.name).filter(Boolean);
+  return named.length ? named : album.genre ? [album.genre] : [];
+}
+
+/**
+ * Walks the most played albums and returns { artists: [{id, name}], genres: [name] }
+ * for the top TOP_ARTISTS artists. Genres come from the albums seen on the way.
+ */
+function tasteProfile(username) {
+  const artists = new Map();
+  const genres = new Set();
+  for (let page = 0; page < MAX_ALBUM_PAGES && artists.size < TOP_ARTISTS; page++) {
+    const resp = host.subsonic("getAlbumList2", username, { type: "frequent", size: ALBUM_PAGE, offset: page * ALBUM_PAGE });
+    const albums = asArray(resp.albumList2 && resp.albumList2.album);
+    for (const a of albums) {
+      if (artists.size >= TOP_ARTISTS && !artists.has(a.artistId)) continue;
+      if (a.artistId) artists.set(a.artistId, a.artist || "");
+      albumGenres(a).forEach((g) => genres.add(g));
+    }
+    if (albums.length < ALBUM_PAGE) break;
+  }
+  return { artists: Array.from(artists, ([id, name]) => ({ id, name })), genres: Array.from(genres) };
+}
+
+/** Unplayed songs by an artist, from a few random albums. */
+function artistCandidates(username, artist, rng) {
+  const resp = host.subsonic("getArtist", username, { id: artist.id });
+  const albums = shuffle(asArray(resp.artist && resp.artist.album), rng).slice(0, ALBUMS_PER_ARTIST);
+  const songs = [];
+  for (const album of albums) {
+    const full = host.subsonic("getAlbum", username, { id: album.id });
+    songs.push(...asArray(full.album && full.album.song).filter(isCandidate));
+  }
+  return shuffle(songs, rng);
+}
+
+/** Unplayed songs in a genre. */
+function genreCandidates(username, genre, rng) {
+  const resp = host.subsonic("getRandomSongs", username, { genre, size: GENRE_FETCH });
+  return shuffle(asArray(resp.randomSongs && resp.randomSongs.song).filter(isCandidate), rng);
+}
+
+/**
+ * Takes up to n song IDs, one from each list in turn, so no single artist or genre dominates.
+ * `seen` holds IDs already chosen and is updated.
+ */
+function roundRobin(lists, n, seen) {
+  const out = [];
+  const queues = lists.map((l) => l.slice());
+  while (out.length < n && queues.some((q) => q.length)) {
+    for (const q of queues) {
+      while (q.length && seen.has(q[0].id)) q.shift();
+      if (q.length && out.length < n) {
+        const s = q.shift();
+        seen.add(s.id);
+        out.push(s.id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Returns song IDs for the playlist, or null when the user has no play history to learn from.
+ * `rng` is injectable for tests.
+ */
+function pickSongs(username, rng = Math.random) {
+  const profile = tasteProfile(username);
+  if (!profile.artists.length) return null;
+
+  const artists = sample(profile.artists, PICK_ARTISTS, rng);
+  const genres = sample(profile.genres, PICK_GENRES, rng);
+  const artistLists = artists.map((a) => artistCandidates(username, a, rng));
+  const genreLists = genres.map((g) => genreCandidates(username, g, rng));
+
+  const seen = new Set();
+  const fromArtists = roundRobin(artistLists, ARTIST_SHARE, seen);
+  const fromGenres = roundRobin(genreLists, TARGET - fromArtists.length, seen);
+  // If the genres ran short, fill up from the artists.
+  const topUp = roundRobin(artistLists, TARGET - fromArtists.length - fromGenres.length, seen);
+  return shuffle(fromArtists.concat(fromGenres, topUp), rng);
+}
+
+module.exports = { pickSongs, TARGET };
