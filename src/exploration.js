@@ -12,7 +12,8 @@ const PICK_GENRES = 10; // genres sampled per run
 const TARGET = 25; // songs in the playlist
 const ARTIST_SHARE = 13; // roughly half of TARGET comes from artists, the rest from genres
 const MIN_SECONDS = 60; // skips intros, skits and hidden tracks
-const ALBUMS_PER_ARTIST = 3; // albums opened per sampled artist while looking for unplayed songs
+const MAX_ALBUMS_PER_ARTIST = 2; // albums opened per sampled artist, at most
+const ENOUGH_PER_ARTIST = 5; // stop opening albums once an artist has this many candidates
 const GENRE_FETCH = 40; // random songs requested per sampled genre
 // Kept small on purpose: every response is parsed inside the plugin's limited memory.
 const ALBUM_PAGE = 100;
@@ -65,26 +66,37 @@ function tasteProfile(username) {
   return { artists: Array.from(artists, ([id, name]) => ({ id, name })), genres: Array.from(genres) };
 }
 
-/** Unplayed songs by an artist, from a few random albums. */
+/** Navidrome reports an album's play count as the plays of all its songs, so 0 means none played. */
+const isUnplayedAlbum = (a) => !a.playCount && !a.played;
+
+/**
+ * IDs of unplayed songs by an artist. Albums the user never played come first, since every song
+ * on them qualifies; only one or two albums are opened. Only IDs are kept, to save memory.
+ */
 function artistCandidates(username, artist, rng) {
   const resp = call("getArtist", username, { id: artist.id });
-  const albums = shuffle(asArray(resp.artist && resp.artist.album), rng).slice(0, ALBUMS_PER_ARTIST);
-  const songs = [];
-  for (const album of albums) {
+  const all = asArray(resp.artist && resp.artist.album);
+  const unplayed = all.filter(isUnplayedAlbum);
+  console.debug("Library Exploration: " + unplayed.length + " of " + all.length + " albums unplayed");
+  const albums = shuffle(unplayed, rng).concat(shuffle(all.filter((a) => !isUnplayedAlbum(a)), rng));
+  const ids = [];
+  for (const album of albums.slice(0, MAX_ALBUMS_PER_ARTIST)) {
     const full = call("getAlbum", username, { id: album.id });
-    songs.push(...asArray(full.album && full.album.song).filter(isCandidate));
+    asArray(full.album && full.album.song).forEach((s) => isCandidate(s) && ids.push(s.id));
+    if (ids.length >= ENOUGH_PER_ARTIST) break;
   }
-  return shuffle(songs, rng);
+  return shuffle(ids, rng);
 }
 
-/** Unplayed songs in a genre. */
+/** IDs of unplayed songs in a genre. */
 function genreCandidates(username, genre, rng) {
   const resp = call("getRandomSongs", username, { genre, size: GENRE_FETCH });
-  return shuffle(asArray(resp.randomSongs && resp.randomSongs.song).filter(isCandidate), rng);
+  const ids = asArray(resp.randomSongs && resp.randomSongs.song).filter(isCandidate).map((s) => s.id);
+  return shuffle(ids, rng);
 }
 
 /**
- * Takes up to n song IDs, one from each list in turn, so no single artist or genre dominates.
+ * Takes up to n song IDs, one from each list of IDs in turn, so no single artist or genre dominates.
  * `seen` holds IDs already chosen and is updated.
  */
 function roundRobin(lists, n, seen) {
@@ -92,11 +104,11 @@ function roundRobin(lists, n, seen) {
   const queues = lists.map((l) => l.slice());
   while (out.length < n && queues.some((q) => q.length)) {
     for (const q of queues) {
-      while (q.length && seen.has(q[0].id)) q.shift();
+      while (q.length && seen.has(q[0])) q.shift();
       if (q.length && out.length < n) {
-        const s = q.shift();
-        seen.add(s.id);
-        out.push(s.id);
+        const id = q.shift();
+        seen.add(id);
+        out.push(id);
       }
     }
   }

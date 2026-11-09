@@ -65,3 +65,27 @@ test("requests small pages", () => {
     if (endpoint === "getRandomSongs") assert.ok(p.size <= 40);
   }
 });
+
+test("opens unplayed albums first and at most two albums per artist", () => {
+  const { host, calls } = fakeSubsonic();
+  const base = host.subsonic;
+  host.subsonic = (endpoint, user, p) => {
+    if (endpoint === "getArtist") {
+      calls.push([endpoint, p]);
+      return { artist: { album: [{ id: p.id + "_p1", playCount: 9 }, { id: p.id + "_u" }, { id: p.id + "_p2", played: "2026-01-01" }, { id: p.id + "_p3", playCount: 2 }] } };
+    }
+    return base(endpoint, user, p);
+  };
+  pick(host);
+  const byArtist = new Map();
+  let current;
+  for (const [endpoint, p] of calls) {
+    if (endpoint === "getArtist") byArtist.set((current = p.id), []);
+    if (endpoint === "getAlbum") byArtist.get(current).push(p.id);
+  }
+  assert.strictEqual(byArtist.size, 10);
+  for (const [artist, albums] of byArtist) {
+    assert.ok(albums.length >= 1 && albums.length <= 2, artist + " opened " + albums.length);
+    assert.strictEqual(albums[0], artist + "_u");
+  }
+});
