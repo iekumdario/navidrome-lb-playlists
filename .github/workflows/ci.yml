@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: WASM build
+    runs-on: ubuntu-24.04
+    env:
+      # extism-js release to compile with. The install script also fetches Binaryen
+      # (wasm-merge / wasm-opt), which extism-js needs on PATH.
+      EXTISM_JS_VERSION: v1.7.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install extism-js and Binaryen
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/extism/js-pdk/${EXTISM_JS_VERSION}/install.sh" -o install-extism-js.sh
+          bash install-extism-js.sh "${EXTISM_JS_VERSION}"
+          extism-js --version
+          wasm-merge --version
+          wasm-opt --version
+      - name: Build plugin
+        run: npm run package
+      - name: Check the package
+        run: |
+          test -s dist/plugin.wasm
+          unzip -l dist/lb-playlists.ndp | grep -E 'manifest.json|plugin.wasm'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lb-playlists.ndp
+          path: dist/lb-playlists.ndp
+          if-no-files-found: error
