@@ -1,8 +1,8 @@
 // "Library Exploration": unplayed songs close to what the user already listens to.
 //
 // Taste profile = the user's most played artists and their genres (from Navidrome, via the
-// Subsonic API). Each run samples some of them and picks songs the user has never played, half
-// from the sampled artists and half from the sampled genres.
+// Subsonic API). Each run samples some of them and picks songs the user has never played
+// and hasn't marked as a favorite, half from the sampled artists and half from the sampled genres.
 
 const host = require("./host");
 
@@ -38,8 +38,11 @@ function shuffle(list, rng) {
 
 const sample = (list, n, rng) => shuffle(list, rng).slice(0, n);
 
-/** Navidrome omits playCount (and "played") for songs that were never played. */
-const isCandidate = (s) => s && s.id && !s.playCount && !s.played && (s.duration || 0) > MIN_SECONDS;
+/**
+ * Unplayed, not a favorite, and long enough. Navidrome omits playCount (and "played") for songs
+ * that were never played, and sets "starred" only on favorites.
+ */
+const isCandidate = (s) => s && s.id && !s.playCount && !s.played && !s.starred && (s.duration || 0) > MIN_SECONDS;
 
 function albumGenres(album) {
   const named = asArray(album.genres).map((g) => g && g.name).filter(Boolean);

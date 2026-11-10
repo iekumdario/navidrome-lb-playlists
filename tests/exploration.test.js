@@ -89,3 +89,18 @@ test("opens unplayed albums first and at most two albums per artist", () => {
     assert.strictEqual(albums[0], artist + "_u");
   }
 });
+
+test("leaves out favorited songs", () => {
+  const { host } = fakeSubsonic();
+  const base = host.subsonic;
+  host.subsonic = (endpoint, user, p) => {
+    const resp = base(endpoint, user, p);
+    // Star every unplayed song with an even index, on albums and in genres alike.
+    const songs = (resp.album && resp.album.song) || (resp.randomSongs && resp.randomSongs.song) || [];
+    songs.forEach((s, n) => n % 2 === 0 && (s.starred = "2026-01-01T00:00:00Z"));
+    return resp;
+  };
+  const ids = pick(host);
+  assert.ok(ids.length > 0);
+  for (const id of ids) assert.ok(+id.split("_").pop().replace("s", "") % 2 === 1, "favorite picked: " + id);
+});

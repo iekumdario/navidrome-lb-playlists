@@ -20,7 +20,7 @@ Wrapped year boundaries are UTC.
 
 Songs from ListenBrainz are mapped to your library with Navidrome's matcher service. It tries the MusicBrainz ID first, then ISRC, then a fuzzy title match. Songs that aren't in your library are skipped.
 
-**Library Exploration** is made from Navidrome data only. It takes the user's 50 most played artists and the genres of their most played albums, samples 10 artists and 10 genres at random, and picks 25 songs the user has never played (longer than 60 seconds): about half from the sampled artists and half from the sampled genres. It makes about 40 local Subsonic calls per user per week and no ListenBrainz requests. A user with no play history yet is retried daily. Turn it off per user with the "Library Exploration" override.
+**Library Exploration** is made from Navidrome data only. It takes the user's 50 most played artists and the genres of their most played albums, samples 10 artists and 10 genres at random, and picks 25 songs the user has never played and hasn't favorited (longer than 60 seconds): about half from the sampled artists and half from the sampled genres. It makes about 25 local Subsonic calls per user per week and no ListenBrainz requests. A user with no play history yet is retried daily. Turn it off per user with the "Library Exploration" override.
 
 ## Layout
 
