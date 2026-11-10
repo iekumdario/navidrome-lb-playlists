@@ -17,6 +17,7 @@ const lb = require("./listenbrainz");
 const nd = require("./navidrome");
 const host = require("./host");
 const { pickSongs } = require("./exploration");
+const { forgottenFavorites, FORGOTTEN_AFTER_DAYS } = require("./favorites");
 
 const DAY = 24 * 60 * 60;
 const OVERFETCH = 2; // request extra songs from stats so unmatched ones don't shrink the playlist
@@ -164,6 +165,15 @@ const PERIODIC = {
         return false;
       }
       save(ctx, user, "libraryExploration", "Library Exploration", ids, "Songs you haven't played, similar to what you listen to");
+      return true;
+    },
+  },
+
+  forgottenFavorites: {
+    period: (cal) => cal.weekKey,
+    run(user, ctx) {
+      const ids = forgottenFavorites(user.username, ctx.cal.now * 1000);
+      save(ctx, user, "forgottenFavorites", "Forgotten Favorites", ids, "Favorites you haven't played in over " + FORGOTTEN_AFTER_DAYS + " days");
       return true;
     },
   },
