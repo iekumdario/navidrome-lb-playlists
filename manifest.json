@@ -76,26 +76,26 @@
               },
               "statsSource": {
                 "type": "string",
-                "title": "Listening data (default for Top 100 / Wrapped / On Repeat)",
+                "title": "Default listening data",
                 "enum": ["navidrome", "listenbrainz"],
                 "default": "navidrome"
               },
               "topAllTimeSource": {
                 "type": "string",
-                "title": "Top 100 listening data",
-                "description": "Leave empty to use the default above.",
+                "title": "Listening data",
+                "description": "Leave empty to use the default listening data.",
                 "enum": ["", "navidrome", "listenbrainz"]
               },
               "yearlyWrappedSource": {
                 "type": "string",
-                "title": "Wrapped listening data",
-                "description": "Leave empty to use the default above.",
+                "title": "Listening data",
+                "description": "Leave empty to use the default listening data.",
                 "enum": ["", "navidrome", "listenbrainz"]
               },
               "onRepeatSource": {
                 "type": "string",
-                "title": "On Repeat listening data",
-                "description": "Leave empty to use the default above.",
+                "title": "Listening data",
+                "description": "Leave empty to use the default listening data.",
                 "enum": ["", "navidrome", "listenbrainz"]
               },
               "weeklyJams": { "type": "boolean", "title": "Weekly Jams", "default": true },
@@ -144,37 +144,34 @@
                     { "type": "Control", "scope": "#/properties/listenbrainzToken", "options": { "format": "password" } }
                   ]
                 },
+                { "type": "Label", "text": "Navidrome sourced" },
+                { "type": "Control", "scope": "#/properties/forgottenFavorites" },
+                { "type": "Control", "scope": "#/properties/libraryExploration" },
+                { "type": "Label", "text": "ListenBrainz sourced" },
+                { "type": "Control", "scope": "#/properties/dailyJams" },
+                { "type": "Control", "scope": "#/properties/weeklyJams" },
+                { "type": "Control", "scope": "#/properties/weeklyExploration" },
+                { "type": "Label", "text": "Navidrome or ListenBrainz sourced" },
                 { "type": "Control", "scope": "#/properties/statsSource" },
                 {
                   "type": "HorizontalLayout",
                   "elements": [
-                    { "type": "Control", "scope": "#/properties/topAllTimeSource" },
-                    { "type": "Control", "scope": "#/properties/yearlyWrappedSource" },
-                    { "type": "Control", "scope": "#/properties/onRepeatSource" }
-                  ]
-                },
-                { "type": "Label", "text": "Playlists" },
-                {
-                  "type": "HorizontalLayout",
-                  "elements": [
-                    { "type": "Control", "scope": "#/properties/dailyJams" },
-                    { "type": "Control", "scope": "#/properties/weeklyJams" },
-                    { "type": "Control", "scope": "#/properties/weeklyExploration" }
-                  ]
-                },
-                {
-                  "type": "HorizontalLayout",
-                  "elements": [
                     { "type": "Control", "scope": "#/properties/topAllTime" },
-                    { "type": "Control", "scope": "#/properties/yearlyWrapped" },
-                    { "type": "Control", "scope": "#/properties/onRepeat" }
+                    { "type": "Control", "scope": "#/properties/topAllTimeSource" }
                   ]
                 },
                 {
                   "type": "HorizontalLayout",
                   "elements": [
-                    { "type": "Control", "scope": "#/properties/libraryExploration" },
-                    { "type": "Control", "scope": "#/properties/forgottenFavorites" }
+                    { "type": "Control", "scope": "#/properties/yearlyWrapped" },
+                    { "type": "Control", "scope": "#/properties/yearlyWrappedSource" }
+                  ]
+                },
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/onRepeat" },
+                    { "type": "Control", "scope": "#/properties/onRepeatSource" }
                   ]
                 }
               ]
