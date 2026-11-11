@@ -2,7 +2,7 @@
   "name": "ListenBrainz Playlists",
   "author": "Jose",
   "version": "0.1.0",
-  "description": "Imports ListenBrainz Weekly Jams, Daily Jams and Weekly Exploration, and generates Top 100, yearly Wrapped and On Repeat playlists from Navidrome or ListenBrainz listening data.",
+  "description": "Imports ListenBrainz Weekly Jams, Daily Jams and Weekly Exploration, and generates Top 100, yearly Wrapped and On Repeat playlists from Navidrome or ListenBrainz listening data, plus Library Exploration and Forgotten Favorites from Navidrome.",
   "permissions": {
     "http": {
       "reason": "Fetch playlists and listening statistics from the ListenBrainz API",
@@ -104,7 +104,8 @@
               "topAllTime": { "type": "boolean", "title": "Top 100 all time", "default": true },
               "yearlyWrapped": { "type": "boolean", "title": "Yearly Wrapped", "default": true },
               "onRepeat": { "type": "boolean", "title": "On Repeat", "default": true },
-              "libraryExploration": { "type": "boolean", "title": "Library Exploration", "default": true }
+              "libraryExploration": { "type": "boolean", "title": "Library Exploration", "default": true },
+              "forgottenFavorites": { "type": "boolean", "title": "Forgotten Favorites", "default": true }
             },
             "required": ["username"]
           }
@@ -169,7 +170,13 @@
                     { "type": "Control", "scope": "#/properties/onRepeat" }
                   ]
                 },
-                { "type": "Control", "scope": "#/properties/libraryExploration" }
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/libraryExploration" },
+                    { "type": "Control", "scope": "#/properties/forgottenFavorites" }
+                  ]
+                }
               ]
             }
           }

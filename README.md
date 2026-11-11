@@ -7,7 +7,7 @@ A Navidrome plugin, written in JavaScript, that creates these playlists for each
 | Daily Jams, Weekly Jams, Weekly Exploration | ListenBrainz | when ListenBrainz publishes a new one |
 | Top 100 All Time, On Repeat | Navidrome or ListenBrainz (set per user) | once a month |
 | `<year>` Wrapped | Navidrome or ListenBrainz (set per user) | once a year |
-| Library Exploration | Navidrome | once a week |
+| Library Exploration, Forgotten Favorites | Navidrome | once a week |
 
 The plugin runs once a day at 06:00, server time, and only rewrites a playlist when there's something new:
 
@@ -22,6 +22,8 @@ Songs from ListenBrainz are mapped to your library with Navidrome's matcher serv
 
 **Library Exploration** is made from Navidrome data only. It takes the user's 50 most played artists and the genres of their most played albums, samples 10 artists and 10 genres at random, and picks 25 songs the user has never played and hasn't favorited (longer than 60 seconds): about half from the sampled artists and half from the sampled genres. It makes about 25 local Subsonic calls per user per week and no ListenBrainz requests. A user with no play history yet is retried daily. Turn it off per user with the "Library Exploration" override.
 
+**Forgotten Favorites** is made from Navidrome data only: up to 50 random songs the user favorited (starred) but hasn't played in over 90 days, including favorites never played at all. It makes one Subsonic call per user per week (`getStarred2`, which returns all favorites at once) and no ListenBrainz requests. Turn it off per user with the "Forgotten Favorites" override.
+
 ## Layout
 
 ```
@@ -33,6 +35,7 @@ src/listenbrainz.js  ListenBrainz API client
 src/navidrome.js     playlist upsert, matching, play-count aggregation
 src/jobs.js          playlist generators and their cron schedules
 src/exploration.js   picks songs for Library Exploration
+src/favorites.js     picks songs for Forgotten Favorites
 src/config.js        reads the per-user settings
 src/base64.js        UTF-8/base64 helpers (no Buffer in the WASM runtime)
 ```
