@@ -9,11 +9,11 @@ const host = require("./host");
 const TOP_ARTISTS = 50; // size of the taste profile
 const PICK_ARTISTS = 10; // artists sampled per run
 const PICK_GENRES = 10; // genres sampled per run
-const TARGET = 25; // songs in the playlist
-const ARTIST_SHARE = 13; // roughly half of TARGET comes from artists, the rest from genres
+const TARGET = 50; // songs in the playlist
+const ARTIST_SHARE = 25; // roughly half of TARGET comes from artists, the rest from genres
 const MIN_SECONDS = 60; // skips intros, skits and hidden tracks
 const MAX_ALBUMS_PER_ARTIST = 2; // albums opened per sampled artist, at most
-const ENOUGH_PER_ARTIST = 5; // stop opening albums once an artist has this many candidates
+const ENOUGH_PER_ARTIST = 8; // stop opening albums once an artist has this many candidates
 const GENRE_FETCH = 40; // random songs requested per sampled genre
 // Kept small on purpose: every response is parsed inside the plugin's limited memory.
 const ALBUM_PAGE = 100;

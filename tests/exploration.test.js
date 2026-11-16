@@ -31,12 +31,12 @@ function fakeSubsonic({ albumLists = true, genreSongs } = {}) {
 
 const pick = (host) => withHost(host, () => require("../src/exploration").pickSongs("u"));
 
-test("picks 25 unique unplayed songs over a minute, about half from artists", () => {
+test("picks 50 unique unplayed songs over a minute, about half from artists", () => {
   const { host } = fakeSubsonic();
   const ids = pick(host);
-  assert.strictEqual(ids.length, 25);
-  assert.strictEqual(new Set(ids).size, 25);
-  assert.strictEqual(ids.filter((i) => i.startsWith("r")).length, 12);
+  assert.strictEqual(ids.length, 50);
+  assert.strictEqual(new Set(ids).size, 50);
+  assert.strictEqual(ids.filter((i) => i.startsWith("r")).length, 25);
   for (const id of ids) {
     const m = /_s(\d)$/.exec(id);
     if (m) assert.ok(!["0", "1", "3"].includes(m[1]), "played or short artist song " + id);
@@ -49,7 +49,7 @@ test("picks 25 unique unplayed songs over a minute, about half from artists", ()
 
 test("tops up from artists when the genres have nothing unplayed", () => {
   const { host } = fakeSubsonic({ genreSongs: [{ id: "p", duration: 200, playCount: 3 }] });
-  assert.strictEqual(pick(host).length, 25);
+  assert.strictEqual(pick(host).length, 50);
 });
 
 test("returns null for a user with no play history", () => {
