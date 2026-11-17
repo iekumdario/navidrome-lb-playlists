@@ -173,7 +173,7 @@ const PERIODIC = {
     period: (cal) => cal.weekKey,
     run(user, ctx) {
       const ids = forgottenFavorites(user.username, ctx.cal.now * 1000);
-      save(ctx, user, "forgottenFavorites", "Forgotten Favorites", ids, "Favorites you haven't played in over " + FORGOTTEN_AFTER_DAYS + " days");
+      save(ctx, user, "forgottenFavorites", "Forgotten Favorites", ids, "Favorites, then most played songs, you haven't played in over " + FORGOTTEN_AFTER_DAYS + " days");
       return true;
     },
   },

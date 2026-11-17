@@ -22,7 +22,7 @@ Songs from ListenBrainz are mapped to your library with Navidrome's matcher serv
 
 **Library Exploration** is made from Navidrome data only. It takes the user's 50 most played artists and the genres of their most played albums, samples 10 artists and 10 genres at random, and picks 50 songs the user has never played and hasn't favorited (longer than 60 seconds): about half from the sampled artists and half from the sampled genres. It makes about 25 local Subsonic calls per user per week and no ListenBrainz requests. A user with no play history yet is retried daily. Turn it off per user with the "Library Exploration" override.
 
-**Forgotten Favorites** is made from Navidrome data only: up to 50 random songs the user favorited (starred) but hasn't played in over 90 days, including favorites never played at all. It makes one Subsonic call per user per week (`getStarred2`, which returns all favorites at once) and no ListenBrainz requests. Turn it off per user with the "Forgotten Favorites" override.
+**Forgotten Favorites** is made from Navidrome data only: up to 50 random songs the user favorited (starred) but hasn't played in over 90 days, including favorites never played at all. When there aren't 50 of those, the rest is filled with the user's most played songs that also haven't been played in 90 days, from Navidrome's play history. A user with no favorites and no play history gets no playlist (the minimum-songs setting applies). It makes one Subsonic call per user per week (`getStarred2`, which returns all favorites at once), plus a read of the play history when filling up, and no ListenBrainz requests. Turn it off per user with the "Forgotten Favorites" override.
 
 ## Layout
 
