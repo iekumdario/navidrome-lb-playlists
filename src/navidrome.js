@@ -61,4 +61,23 @@ function topPlayed(username, from, to, limit) {
     .map(([id]) => id);
 }
 
-module.exports = { upsertPlaylist, matchToLibrary, topPlayed, firstScrobbleTimestamp: host.firstScrobbleTimestamp };
+/**
+ * Most-played song IDs (by plays before `cutoff`, unix seconds) that haven't been played since
+ * `cutoff`. Songs in `exclude` are skipped.
+ */
+function topNotPlayedSince(username, cutoff, limit, exclude = new Set()) {
+  const recent = new Set();
+  host.forEachScrobble(username, cutoff, undefined, (s) => recent.add(s.mediaFileId));
+  const counts = new Map();
+  host.forEachScrobble(username, undefined, cutoff - 1, (s) => {
+    if (!recent.has(s.mediaFileId) && !exclude.has(s.mediaFileId)) {
+      counts.set(s.mediaFileId, (counts.get(s.mediaFileId) || 0) + 1);
+    }
+  });
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id]) => id);
+}
+
+module.exports = { upsertPlaylist, matchToLibrary, topPlayed, topNotPlayedSince, firstScrobbleTimestamp: host.firstScrobbleTimestamp };
