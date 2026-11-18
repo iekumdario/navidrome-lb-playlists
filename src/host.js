@@ -119,9 +119,12 @@ function firstScrobbleTimestamp(username) {
  * Iterates over all scrobbles in [from, to] (unix seconds, inclusive),
  * following the service's pagination. Calls onScrobble({ mediaFileId, submissionTime }).
  */
+const MAX_SCROBBLE_PAGES = 2000; // 10 million plays; guards against a pagination loop
+
 function forEachScrobble(username, from, to, onScrobble) {
   let options = { fromTimestamp: from, toTimestamp: to, descending: false, maxItems: 5000 };
-  for (;;) {
+  for (let page = 0; ; page++) {
+    if (page >= MAX_SCROBBLE_PAGES) throw new Error("play history for " + username + " exceeds " + MAX_SCROBBLE_PAGES + " pages");
     const resp = call("scrobbleretriever_getscrobbles", { username, options });
     (resp.scrobbles || []).forEach(onScrobble);
     if (!resp.next) break;

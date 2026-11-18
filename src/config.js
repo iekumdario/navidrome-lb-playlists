@@ -28,12 +28,12 @@ function readOverrides() {
     try {
       parsed = JSON.parse(raw);
     } catch (e) {
-      console.error("Invalid 'users' config (not JSON): " + e + "; raw value: " + raw.slice(0, 200));
+      console.error("Invalid 'users' config (not JSON): " + e); // never log the value: it can hold tokens
       return [];
     }
   }
   if (!Array.isArray(parsed)) {
-    console.error("Invalid 'users' config (expected an array): " + JSON.stringify(parsed).slice(0, 200));
+    console.error("Invalid 'users' config: expected an array, got " + typeof parsed);
     return [];
   }
   return parsed.filter((u) => u && typeof u.username === "string" && u.username.trim());

@@ -41,6 +41,11 @@ function userExists(lbUser, token) {
   }
 }
 
+/** Text from ListenBrainz shown in Navidrome: a plain string, no control characters, bounded length. */
+function cleanText(value, max = 200) {
+  return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
+}
+
 function mbidFromUrl(url) {
   const m = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(url || "");
   return m ? m[1] : undefined;
@@ -53,13 +58,14 @@ function mbidFromUrl(url) {
  */
 function listCreatedForPlaylists(lbUser, token) {
   const data = get("/user/" + encodeURIComponent(lbUser) + "/playlists/createdfor?count=100", token);
-  return ((data && data.playlists) || []).map(({ playlist: p }) => {
+  const list = data && Array.isArray(data.playlists) ? data.playlists : [];
+  return list.filter((e) => e && e.playlist).map(({ playlist: p }) => {
     const meta = (p.extension && p.extension[JSPF_EXT]) || {};
     const algo = (meta.additional_metadata && meta.additional_metadata.algorithm_metadata) || {};
     return {
       mbid: mbidFromUrl(p.identifier),
-      title: p.title || "",
-      kind: algo.source_patch || "",
+      title: cleanText(p.title),
+      kind: cleanText(algo.source_patch, 50),
       createdAt: p.date,
     };
   });
@@ -109,4 +115,4 @@ function getTopRecordings(lbUser, token, range, count) {
   };
 }
 
-module.exports = { ListenBrainzError, userExists, listCreatedForPlaylists, getPlaylistSongs, getTopRecordings };
+module.exports = { ListenBrainzError, cleanText, userExists, listCreatedForPlaylists, getPlaylistSongs, getTopRecordings };

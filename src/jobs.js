@@ -270,7 +270,15 @@ function listenBrainzAvailable(user, cache) {
   if (missing && missing.lbUser === user.listenbrainzUser) {
     ok = false; // known missing; the KV entry expires after MISSING_TTL
   } else {
-    ok = lb.userExists(user.listenbrainzUser, user.listenbrainzToken);
+    try {
+      ok = lb.userExists(user.listenbrainzUser, user.listenbrainzToken);
+    } catch (e) {
+      // ListenBrainz is down or rate limiting: skip it for this user until the next run instead
+      // of retrying once per playlist.
+      console.warn("ListenBrainz check failed for " + user.listenbrainzUser + "; skipping ListenBrainz playlists this run: " + e);
+      cache.set(user.username, false);
+      return false;
+    }
     if (ok) {
       if (missing) host.kvDelete(kvKey);
     } else {
