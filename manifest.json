@@ -48,10 +48,15 @@
           "minimum": 1,
           "default": 10
         },
+        "dailyRunTime": {
+          "type": "string",
+          "title": "Daily run time (HH:MM, server time)",
+          "description": "Leave empty to use a random time picked when the plugin is first installed, so not every server queries ListenBrainz at once."
+        },
         "users": {
           "type": "array",
           "title": "Per-user overrides",
-          "description": "Optional. Every user the plugin has access to is enrolled automatically, using their Navidrome username as their ListenBrainz username, with all playlists on and Navidrome listening data. Add an entry only to change that for a user.",
+          "description": "Optional. Every user the plugin has access to is enrolled automatically, with the Navidrome-based playlists on, the ListenBrainz-only playlists off, and Navidrome listening data. Add an entry only to change that for a user.",
           "items": {
             "type": "object",
             "properties": {
@@ -119,7 +124,8 @@
           "type": "HorizontalLayout",
           "elements": [
             { "type": "Control", "scope": "#/properties/playlistPrefix" },
-            { "type": "Control", "scope": "#/properties/minMatches" }
+            { "type": "Control", "scope": "#/properties/minMatches" },
+            { "type": "Control", "scope": "#/properties/dailyRunTime" }
           ]
         },
         {

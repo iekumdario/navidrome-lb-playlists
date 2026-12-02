@@ -9,7 +9,9 @@ A Navidrome plugin, written in JavaScript, that creates these playlists for each
 | `<year>` Wrapped | Navidrome or ListenBrainz (set per user) | once a year |
 | Library Exploration, Forgotten Favorites | Navidrome | once a week |
 
-The plugin runs once a day at 06:00, server time, and only rewrites a playlist when there's something new:
+The plugin runs once a day and only rewrites a playlist when there's something new. The time is random, picked when the plugin is first installed and kept from then on, so installs don't all query ListenBrainz at once. Set **Daily run time** (`HH:MM`, server time) in the plugin settings to choose it yourself; the log shows the time in use when the plugin loads.
+
+What each run does:
 
 - **"Created for you" playlists:** imported as soon as ListenBrainz publishes one the plugin hasn't imported yet. A late Weekly Jams is picked up the day it appears.
 - **Monthly and yearly playlists:** built once per month or year. With the ListenBrainz source, they're only built once the stats cover the expected period: On Repeat needs last month, Wrapped needs last year, and Top 100 needs stats computed this month. ListenBrainz stats often lag by a couple of weeks. Until they catch up, the plugin logs the period the stats still cover and checks again the next day.
@@ -72,10 +74,11 @@ npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
 2. Copy `dist/lb-playlists.ndp` into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID.
 3. In the Navidrome web UI, open the plugin settings. Turn on "Allow all users" or pick specific users, then enable the plugin.
 
-Two plugin-wide settings apply to all users:
+Three plugin-wide settings apply to all users:
 
 - **Playlist name prefix** (default `4U - `) is added to every generated playlist name, so they sort together. Changing it renames each existing playlist the next time it's updated.
 - **Minimum songs to update a playlist** (default 10): if fewer songs than this are found in the library, the existing playlist is left unchanged and a warning is logged.
+- **Daily run time** (`HH:MM`, server time, default empty): when the daily run happens. Empty means a random time picked on first install and kept. Changes apply when the plugin is reloaded.
 
 Every user the plugin can access is enrolled automatically. By default every playlist built from Navidrome data is on, the ListenBrainz-only playlists (Daily Jams, Weekly Jams, Weekly Exploration) are off, and Top 100, Wrapped and On Repeat use Navidrome listening data, so no ListenBrainz account is needed. Add a **per-user override** when a user needs something different: ListenBrainz playlists or listening data (their Navidrome username is used as their ListenBrainz username unless you set another), fewer playlists, or no playlists at all ("Generate playlists for this user" off).
 

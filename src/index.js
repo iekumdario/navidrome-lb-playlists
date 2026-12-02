@@ -5,10 +5,10 @@
 const host = require("./host");
 const { getUserConfigs, getSettings } = require("./config");
 const { runDaily, resetBackfill } = require("./jobs");
+const { dailyTime, cronOf, fmt } = require("./schedule");
 
 const PREFIX = "lbp-";
 const DAILY = PREFIX + "daily";
-const DAILY_CRON = "0 6 * * *";
 const INITIAL_RUN = PREFIX + "initial";
 // Schedules used by earlier versions of this plugin.
 const LEGACY = [PREFIX + "weekly", PREFIX + "monthly", PREFIX + "yearly"];
@@ -25,8 +25,9 @@ function nd_on_init() {
   try {
     LEGACY.forEach(tryCancel);
     tryCancel(DAILY); // avoid duplicates when the plugin reloads
-    host.scheduleRecurring(DAILY, DAILY_CRON, "daily");
-    console.info("Scheduled " + DAILY + " (" + DAILY_CRON + ")");
+    const time = dailyTime(Config.get("dailyRunTime"));
+    host.scheduleRecurring(DAILY, cronOf(time), "daily");
+    console.info("Scheduled " + DAILY + " every day at " + fmt(time) + " server time (" + cronOf(time) + ")");
     // Rebuild any missing earlier-year Wrapped playlists (first run, or the plugin was re-enabled).
     try {
       resetBackfill(getUserConfigs());
