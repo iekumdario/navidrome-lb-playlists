@@ -15,7 +15,8 @@ function upsertPlaylist(username, key, name, songIds, comment) {
   if (known && known.id) {
     const lists = host.subsonic("getPlaylists", username).playlists;
     const all = (lists && lists.playlist) || [];
-    if (all.some((p) => p.id === known.id)) playlistId = known.id;
+    // getPlaylists also lists other users' public playlists: only reuse one this user owns.
+    if (all.some((p) => p.id === known.id && String(p.owner || "").toLowerCase() === username.toLowerCase())) playlistId = known.id;
   }
 
   // createPlaylist with playlistId replaces the playlist's songs.

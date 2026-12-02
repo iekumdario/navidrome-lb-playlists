@@ -10,7 +10,7 @@
     "package": "npm run build && node scripts/package.js"
   },
   "devDependencies": {
-    "adm-zip": "0.5.16",
-    "esbuild": "0.19.12"
+    "adm-zip": "0.6.1",
+    "esbuild": "0.28.2"
   }
 }
