@@ -304,8 +304,10 @@ const GENERATORS = [
 /**
  * Runs every enabled generator for every user.
  * settings: { playlistPrefix, minMatches }. `nowMs` is injectable for tests.
+ * With scope "createdFor" only the ListenBrainz "created for you" imports run, so the
+ * twelve-hours-later run costs nothing for users who don't have those playlists turned on.
  */
-function runDaily(users, settings, nowMs = Date.now()) {
+function runDaily(users, settings, nowMs = Date.now(), scope = "all") {
   const lbCache = new Map();
   const lists = new Map();
   const ctx = {
@@ -322,6 +324,7 @@ function runDaily(users, settings, nowMs = Date.now()) {
   for (const user of users) {
     for (const [flag, run] of GENERATORS) {
       if (!user[flag]) continue;
+      if (scope === "createdFor" && !(flag in CREATED_FOR)) continue;
       try {
         if (needsListenBrainz(user, flag) && !listenBrainzAvailable(user, lbCache)) continue;
         run(flag, user, ctx);

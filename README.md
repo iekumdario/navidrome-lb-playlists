@@ -9,12 +9,16 @@ A Navidrome plugin, written in JavaScript, that creates these playlists for each
 | `<year>` Wrapped | Navidrome or ListenBrainz (set per user) | once a year |
 | Library Exploration, Forgotten Favorites | Navidrome | once a week |
 
-The plugin runs once a day at 06:00, server time, and only rewrites a playlist when there's something new:
+The plugin runs once a day and only rewrites a playlist when there's something new. The time is random, picked when the plugin is first installed and kept from then on, so installs don't all query ListenBrainz at once. Set **Daily run time** (`HH:MM`, server time) in the plugin settings to choose it yourself; the log shows the time in use when the plugin loads.
+
+ListenBrainz creates Daily Jams in the morning of each user's own timezone (weekly playlists on Monday morning), so a single daily run can be up to a day late. The plugin therefore also checks for new ListenBrainz playlists **12 hours after the daily run**. That second run only does the "Created for you" imports, and does nothing for users who have those playlists turned off.
+
+What each run does:
 
 - **"Created for you" playlists:** imported as soon as ListenBrainz publishes one the plugin hasn't imported yet. A late Weekly Jams is picked up the day it appears.
 - **Monthly and yearly playlists:** built once per month or year. With the ListenBrainz source, they're only built once the stats cover the expected period: On Repeat needs last month, Wrapped needs last year, and Top 100 needs stats computed this month. ListenBrainz stats often lag by a couple of weeks. Until they catch up, the plugin logs the period the stats still cover and checks again the next day.
 
-With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per day (account check + playlist list). Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
+With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per daily run (account check + playlist list), and another 2 for the run 12 hours later if they have Daily Jams, Weekly Jams or Weekly Exploration turned on. Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
 
 Wrapped year boundaries are UTC.
 
@@ -72,10 +76,11 @@ npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
 2. Copy `dist/lb-playlists.ndp` into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID.
 3. In the Navidrome web UI, open the plugin settings. Turn on "Allow all users" or pick specific users, then enable the plugin.
 
-Two plugin-wide settings apply to all users:
+Three plugin-wide settings apply to all users:
 
 - **Playlist name prefix** (default `4U - `) is added to every generated playlist name, so they sort together. Changing it renames each existing playlist the next time it's updated.
 - **Minimum songs to update a playlist** (default 10): if fewer songs than this are found in the library, the existing playlist is left unchanged and a warning is logged.
+- **Daily run time** (`HH:MM`, server time, default empty): when the daily run happens. Empty means a random time picked on first install and kept. Changes apply when the plugin is reloaded.
 
 Every user the plugin can access is enrolled automatically. By default every playlist built from Navidrome data is on, the ListenBrainz-only playlists (Daily Jams, Weekly Jams, Weekly Exploration) are off, and Top 100, Wrapped and On Repeat use Navidrome listening data, so no ListenBrainz account is needed. Add a **per-user override** when a user needs something different: ListenBrainz playlists or listening data (their Navidrome username is used as their ListenBrainz username unless you set another), fewer playlists, or no playlists at all ("Generate playlists for this user" off).
 
