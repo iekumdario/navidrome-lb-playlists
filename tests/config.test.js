@@ -30,3 +30,32 @@ test("an invalid source value falls back to the default", () => {
   const [a] = userConfigs([{ username: "a", onRepeatSource: "spotify" }]);
   assert.strictEqual(a.onRepeatSource, "navidrome");
 });
+
+test("ListenBrainz-only playlists are off unless an override turns them on", () => {
+  const [a, b] = userConfigs([{ username: "b", dailyJams: true }]);
+  assert.deepStrictEqual([a.dailyJams, a.weeklyJams, a.weeklyExploration], [false, false, false]);
+  assert.deepStrictEqual([b.dailyJams, b.weeklyJams, b.weeklyExploration], [true, false, false]);
+});
+
+test("with the defaults, a daily run makes no ListenBrainz requests", () => {
+  const { fakeKv } = require("./helpers");
+  const [user] = userConfigs([]);
+  let requests = 0;
+  const host = Object.assign(fakeKv(), {
+    httpSend() {
+      requests++;
+      return { statusCode: 200, body: "{}" };
+    },
+    subsonic: () => ({}),
+    forEachScrobble: () => {},
+    firstScrobbleTimestamp: () => null,
+  });
+  const orig = { info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+  console.info = console.warn = console.error = console.debug = () => {};
+  try {
+    withHost(host, () => require("../src/jobs").runDaily([user], { playlistPrefix: "", minMatches: 1 }, Date.UTC(2026, 10, 5)));
+  } finally {
+    Object.assign(console, orig);
+  }
+  assert.strictEqual(requests, 0);
+});
