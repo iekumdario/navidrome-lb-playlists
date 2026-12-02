@@ -5,10 +5,13 @@
 const host = require("./host");
 const { getUserConfigs, getSettings } = require("./config");
 const { runDaily, resetBackfill } = require("./jobs");
-const { dailyTime, cronOf, fmt } = require("./schedule");
+const { dailyTime, cronOf, shifted, fmt } = require("./schedule");
 
 const PREFIX = "lbp-";
 const DAILY = PREFIX + "daily";
+// Twelve hours after DAILY: only imports the ListenBrainz "created for you" playlists.
+// ListenBrainz generates them in each user's own morning, so one run a day can be up to a day late.
+const SECOND = PREFIX + "created-for";
 const INITIAL_RUN = PREFIX + "initial";
 // Schedules used by earlier versions of this plugin.
 const LEGACY = [PREFIX + "weekly", PREFIX + "monthly", PREFIX + "yearly"];
@@ -25,9 +28,14 @@ function nd_on_init() {
   try {
     LEGACY.forEach(tryCancel);
     tryCancel(DAILY); // avoid duplicates when the plugin reloads
+    tryCancel(SECOND);
     const time = dailyTime(Config.get("dailyRunTime"));
+    const second = shifted(time, 12);
     host.scheduleRecurring(DAILY, cronOf(time), "daily");
-    console.info("Scheduled " + DAILY + " every day at " + fmt(time) + " server time (" + cronOf(time) + ")");
+    host.scheduleRecurring(SECOND, cronOf(second), "created-for");
+    console.info(
+      "Scheduled " + DAILY + " every day at " + fmt(time) + " and " + SECOND + " at " + fmt(second) + " (server time)"
+    );
     // Rebuild any missing earlier-year Wrapped playlists (first run, or the plugin was re-enabled).
     try {
       resetBackfill(getUserConfigs());
@@ -53,8 +61,9 @@ function nd_scheduler_callback() {
     console.warn("No users to generate playlists for (check the plugin's user permissions)");
     return 0;
   }
-  console.info("Daily run for " + users.length + " user(s)");
-  runDaily(users, getSettings());
+  const scope = input.scheduleId === SECOND ? "createdFor" : "all";
+  console.info((scope === "all" ? "Daily run" : "ListenBrainz playlist check") + " for " + users.length + " user(s)");
+  runDaily(users, getSettings(), Date.now(), scope);
   return 0;
 }
 

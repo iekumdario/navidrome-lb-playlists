@@ -51,7 +51,7 @@
         "dailyRunTime": {
           "type": "string",
           "title": "Daily run time (HH:MM, server time)",
-          "description": "Leave empty to use a random time picked when the plugin is first installed, so not every server queries ListenBrainz at once."
+          "description": "Leave empty to use a random time picked when the plugin is first installed, so not every server queries ListenBrainz at once. ListenBrainz playlists are also checked 12 hours later."
         },
         "users": {
           "type": "array",

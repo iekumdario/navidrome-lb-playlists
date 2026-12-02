@@ -34,6 +34,8 @@ function dailyTime(configured, rng = Math.random) {
 }
 
 const cronOf = (t) => t.minute + " " + t.hour + " * * *";
+/** The same minute, `hours` later in the day. */
+const shifted = (t, hours) => ({ hour: (t.hour + hours) % 24, minute: t.minute });
 const fmt = (t) => String(t.hour).padStart(2, "0") + ":" + String(t.minute).padStart(2, "0");
 
-module.exports = { dailyTime, cronOf, fmt, parseTime };
+module.exports = { dailyTime, cronOf, shifted, fmt, parseTime };

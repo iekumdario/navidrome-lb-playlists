@@ -11,12 +11,14 @@ A Navidrome plugin, written in JavaScript, that creates these playlists for each
 
 The plugin runs once a day and only rewrites a playlist when there's something new. The time is random, picked when the plugin is first installed and kept from then on, so installs don't all query ListenBrainz at once. Set **Daily run time** (`HH:MM`, server time) in the plugin settings to choose it yourself; the log shows the time in use when the plugin loads.
 
+ListenBrainz creates Daily Jams in the morning of each user's own timezone (weekly playlists on Monday morning), so a single daily run can be up to a day late. The plugin therefore also checks for new ListenBrainz playlists **12 hours after the daily run**. That second run only does the "Created for you" imports, and does nothing for users who have those playlists turned off.
+
 What each run does:
 
 - **"Created for you" playlists:** imported as soon as ListenBrainz publishes one the plugin hasn't imported yet. A late Weekly Jams is picked up the day it appears.
 - **Monthly and yearly playlists:** built once per month or year. With the ListenBrainz source, they're only built once the stats cover the expected period: On Repeat needs last month, Wrapped needs last year, and Top 100 needs stats computed this month. ListenBrainz stats often lag by a couple of weeks. Until they catch up, the plugin logs the period the stats still cover and checks again the next day.
 
-With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per day (account check + playlist list). Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
+With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per daily run (account check + playlist list), and another 2 for the run 12 hours later if they have Daily Jams, Weekly Jams or Weekly Exploration turned on. Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
 
 Wrapped year boundaries are UTC.
 
