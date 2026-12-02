@@ -9,9 +9,10 @@ const { getUsers } = require("./host");
 const DEFAULTS = {
   enabled: true,
   statsSource: "navidrome",
-  weeklyJams: true,
-  dailyJams: true,
-  weeklyExploration: true,
+  // ListenBrainz-only playlists are opt-in, so the plugin works without ListenBrainz out of the box.
+  weeklyJams: false,
+  dailyJams: false,
+  weeklyExploration: false,
   topAllTime: true,
   yearlyWrapped: true,
   onRepeat: true,
