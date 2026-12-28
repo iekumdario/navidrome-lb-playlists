@@ -35,6 +35,20 @@ Songs from ListenBrainz are mapped to your library with Navidrome's matcher serv
 
 **Forgotten Favorites** is made from Navidrome data only: up to 50 random songs the user favorited (starred) but hasn't played in over 90 days, including favorites never played at all. When there aren't 50 of those, the rest is filled with the user's most played songs that also haven't been played in 90 days, from Navidrome's play history. A user with no favorites and no play history gets no playlist (the minimum-songs setting applies). It makes one Subsonic call per user per week (`getStarred2`, which returns all favorites at once), plus a read of the play history when filling up, and no ListenBrainz requests. Turn it off per user with the "Forgotten Favorites" override.
 
+## Tags your library needs
+
+The plugin reads Navidrome's own database, so what it can do depends on how your files are tagged.
+
+| Tag / data | Used by | Notes |
+|---|---|---|
+| **Genre** | Library Exploration | **Required** for the genre half of the playlist. Genres come from the albums you play most. Without genre tags, only the artist half is built (the playlist may fall short). |
+| **Artist** (and **Album artist**) | Library Exploration | Artists are told apart by Navidrome's artist ID, so tag them consistently. |
+| **Duration** | Library Exploration | Songs under 60 seconds are skipped. |
+| **MusicBrainz recording ID** (and ISRC) | ListenBrainz playlists, and Top 100, On Repeat and Wrapped when the source is ListenBrainz | Songs from ListenBrainz are matched to your library by MusicBrainz ID first, then ISRC, then title, artist and album. Files without MusicBrainz tags can still match on title and artist, less reliably. |
+| Play history and favorites | All Navidrome-sourced playlists | Comes from your own listening in Navidrome (plays and stars), not from file tags. |
+
+Genre tags are the main thing to check. [MusicBrainz Picard](https://picard.musicbrainz.org/) can fill in genres (and MusicBrainz IDs) for your files. See its [genre options](https://picard-docs.musicbrainz.org/en/v3.0/config/options_genres.html). Navidrome has to rescan your library after you retag.
+
 ## Layout
 
 ```
@@ -69,15 +83,6 @@ Check the install with `extism-js --version`.
 npm install
 npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
 ```
-
-## Releasing
-
-The version lives in `package.json`. `manifest.json` and the ListenBrainz User-Agent take it from there, and a test fails if they disagree.
-
-1. On a branch, run `npm version 1.1.0 --no-git-tag-version`. This updates `package.json`, `package-lock.json` and `manifest.json`. Commit the three files and merge the pull request.
-2. Tag the merge commit and push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
-
-Pushing a `v*` tag starts the Release workflow (`.github/workflows/release.yml`). It checks that the tag matches the version, runs the tests, builds with extism-js 1.7.0, and creates a GitHub release with `lb-playlists.ndp`, its checksum and generated release notes. A tag with a suffix, such as `v1.1.0-rc.1`, is marked as a pre-release.
 
 ## Install and configure
 
