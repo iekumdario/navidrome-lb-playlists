@@ -1,0 +1,58 @@
+name: Release
+
+# Push a tag like v1.0.0 to build the plugin and publish a GitHub release with
+# lb-playlists.ndp attached. `npm version 1.0.0` creates the commit and the tag.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-24.04
+    env:
+      # Same extism-js as ci.yml: older versions built plugins that crashed with `wasm error: unreachable`.
+      EXTISM_JS_VERSION: v1.7.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check that the tag matches the version in package.json and manifest.json
+        run: |
+          package_version="$(node -p "require('./package.json').version")"
+          manifest_version="$(node -p "require('./manifest.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$package_version" ] || [ "$manifest_version" != "$package_version" ]; then
+            echo "Tag is $GITHUB_REF_NAME, package.json is $package_version, manifest.json is $manifest_version." >&2
+            echo "Use 'npm version <x.y.z>' to bump the version, then push the tag it creates." >&2
+            exit 1
+          fi
+      - run: npm test
+      - name: Install extism-js and Binaryen
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/extism/js-pdk/${EXTISM_JS_VERSION}/install.sh" -o install-extism-js.sh
+          bash install-extism-js.sh "${EXTISM_JS_VERSION}"
+          extism-js --version
+          wasm-merge --version
+          wasm-opt --version
+      - name: Build plugin
+        run: npm run package
+      - name: Check the package
+        run: |
+          test -s dist/plugin.wasm
+          unzip -l dist/lb-playlists.ndp | grep -E 'manifest.json|plugin.wasm'
+      - name: Checksum
+        run: cd dist && sha256sum lb-playlists.ndp > lb-playlists.ndp.sha256
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac # v1.1.0-rc.1 and the like
+          gh release create "$GITHUB_REF_NAME" dist/lb-playlists.ndp dist/lb-playlists.ndp.sha256 \
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag $flags

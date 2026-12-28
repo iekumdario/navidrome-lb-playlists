@@ -5,7 +5,9 @@ const { httpSend } = require("./host");
 
 const API = "https://api.listenbrainz.org/1";
 // ListenBrainz requires an identifying User-Agent: "Application name/<version> ( contact-url )".
-const USER_AGENT = "navidrome-lb-playlists/0.1.0 ( https://community.metabrainz.org/u/mukei )";
+// __VERSION__ is filled in from package.json by esbuild (see esbuild.js); it is undefined in tests.
+const VERSION = typeof __VERSION__ === "undefined" ? "dev" : __VERSION__;
+const USER_AGENT = "navidrome-lb-playlists/" + VERSION + " ( https://github.com/iekumdario/navidrome-lb-playlists )";
 const JSPF_EXT = "https://musicbrainz.org/doc/jspf#playlist";
 const JSPF_TRACK_EXT = "https://musicbrainz.org/doc/jspf#track";
 
