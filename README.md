@@ -1,5 +1,12 @@
 # ListenBrainz Playlists for Navidrome
 
+> **Read this first**
+>
+> - This plugin was **vibe coded**: written with an AI assistant, and I haven't reviewed every line by hand.
+> - It has been tested **only on Navidrome 0.65.0 (b2debbb3)**. Other versions may not work, or may behave differently.
+> - **Use it at your own risk.** It creates, renames and overwrites playlists in your Navidrome library, and it sends requests to ListenBrainz if you turn those features on. Back up your data first. There is no warranty (see [LICENSE](LICENSE)).
+> - It's shared as-is. I'm not accepting pull requests (see [CONTRIBUTING.md](CONTRIBUTING.md)), but forks are welcome.
+
 A Navidrome plugin, written in JavaScript, that creates these playlists for each configured user:
 
 | Playlist | Source | Updated |
@@ -52,7 +59,7 @@ src/base64.js        UTF-8/base64 helpers (no Buffer in the WASM runtime)
    On Windows, install [7-Zip](https://www.7-zip.org/), then download `install-windows.ps1` from the js-pdk repo and run:
    `powershell -executionpolicy bypass -File .\install-windows.ps1`
 3. **Binaryen**: `wasm-merge` and `wasm-opt` must be on your `PATH`. Download them from https://github.com/WebAssembly/binaryen/releases.
-4. **Navidrome** with plugin support. The `matcher` and `scrobbleRetriever` services are recent additions, so use a current release.
+4. **Navidrome** with plugin support. The `matcher` and `scrobbleRetriever` services are recent additions. The plugin has only been tested on Navidrome 0.65.0 (b2debbb3).
 
 Check the install with `extism-js --version`.
 
@@ -115,3 +122,7 @@ That first run (and the first run after re-enabling the plugin) also builds a Wr
 - **On Repeat:** with the ListenBrainz source, this uses the previous calendar month. With the Navidrome source, it uses the last 30 days.
 - **Configuration access:** only admins can edit plugin settings, so users can't choose their own playlists.
 - **Long runs:** a large library or many users could make one scheduler callback slow. If that happens, move the per-user work into the `taskqueue` service.
+
+## License
+
+[MIT](LICENSE). The software comes with no warranty, and you use it at your own risk.
