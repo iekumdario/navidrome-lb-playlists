@@ -1,7 +1,7 @@
 {
   "name": "ListenBrainz Playlists",
   "author": "Jose",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Generates Top 100, yearly Wrapped, On Repeat, Library Exploration and Forgotten Favorites playlists from Navidrome listening data. Optionally imports ListenBrainz Daily Jams, Weekly Jams and Weekly Exploration, and can use ListenBrainz stats instead.",
   "permissions": {
     "http": {

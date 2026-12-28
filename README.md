@@ -63,6 +63,15 @@ npm install
 npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
 ```
 
+## Releasing
+
+The version lives in `package.json`. `manifest.json` and the ListenBrainz User-Agent take it from there, and a test fails if they disagree.
+
+1. On a branch, run `npm version 1.1.0 --no-git-tag-version`. This updates `package.json`, `package-lock.json` and `manifest.json`. Commit the three files and merge the pull request.
+2. Tag the merge commit and push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
+
+Pushing a `v*` tag starts the Release workflow (`.github/workflows/release.yml`). It checks that the tag matches the version, runs the tests, builds with extism-js 1.7.0, and creates a GitHub release with `lb-playlists.ndp`, its checksum and generated release notes. A tag with a suffix, such as `v1.1.0-rc.1`, is marked as a pre-release.
+
 ## Install and configure
 
 1. Turn plugins on in `navidrome.toml`:
@@ -73,7 +82,7 @@ npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
    LogLevel = "debug"
    ```
    You can use environment variables instead: `ND_PLUGINS_ENABLED=true`, and so on.
-2. Copy `dist/lb-playlists.ndp` into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID.
+2. Download `lb-playlists.ndp` from the [latest release](https://github.com/iekumdario/navidrome-lb-playlists/releases/latest) (or build it, see above) and copy it into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID, so don't rename it. Each release also has an `lb-playlists.ndp.sha256` checksum.
 3. In the Navidrome web UI, open the plugin settings. Turn on "Allow all users" or pick specific users, then enable the plugin.
 
 Three plugin-wide settings apply to all users:
