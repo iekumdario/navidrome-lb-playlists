@@ -7,5 +7,5 @@
 ## Build and test
 
 - `npm test` runs the unit tests; `npm run package` builds `dist/lb-playlists.ndp`.
-- Build with extism-js 1.7.0, the version CI pins in `.github/workflows/ci.yml`. Older versions built plugins that crashed with `wasm error: unreachable`.
+- Build with extism-js 1.7.0, the version CI pins in `.github/actions/install-extism-js/action.yml` (with SHA-256 hashes: update them together). Older versions built plugins that crashed with `wasm error: unreachable`.
 - Releases: the version is set only in `package.json` (`npm version X.Y.Z --no-git-tag-version`, then commit and merge). Pushing a `vX.Y.Z` tag publishes the GitHub release, so never push a tag without the user asking.
