@@ -1,0 +1,35 @@
+name: Install extism-js and Binaryen
+description: >
+  Installs extism-js (compiles the bundle to WASM) and Binaryen's wasm-merge and wasm-opt, which
+  extism-js needs on PATH. Both downloads are checked against pinned SHA-256 hashes, instead of
+  running the upstream install script, which doesn't verify what it downloads.
+  Linux x86_64 only.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        # extism-js 1.7.0: older versions built plugins that crashed with `wasm error: unreachable`.
+        # Its binary still prints "extism-js 1.6.1" from --version, so don't check the version string.
+        EXTISM_JS_URL: https://github.com/extism/js-pdk/releases/download/v1.7.0/extism-js-x86_64-linux-v1.7.0.gz
+        EXTISM_JS_SHA256: 63b72da2f5e88655522dc21477de549f238a2f40546a69ce4e0fce7e78654035
+        # The Binaryen release the extism-js install script uses.
+        BINARYEN_URL: https://github.com/WebAssembly/binaryen/releases/download/version_125/binaryen-version_125-x86_64-linux.tar.gz
+        BINARYEN_SHA256: 7c3bc16599c8274a04d34a504fe4be2047884f900e0e2da2f6fb9cd667183be4
+      run: |
+        set -euo pipefail
+        tmp="$(mktemp -d)"
+        curl -fsSL -o "$tmp/extism-js.gz" "$EXTISM_JS_URL"
+        curl -fsSL -o "$tmp/binaryen.tar.gz" "$BINARYEN_URL"
+        echo "$EXTISM_JS_SHA256  $tmp/extism-js.gz" | sha256sum --check -
+        echo "$BINARYEN_SHA256  $tmp/binaryen.tar.gz" | sha256sum --check -
+        mkdir -p "$HOME/.local/bin"
+        gunzip -c "$tmp/extism-js.gz" > "$HOME/.local/bin/extism-js"
+        chmod +x "$HOME/.local/bin/extism-js"
+        tar xzf "$tmp/binaryen.tar.gz" -C "$tmp"
+        cp "$tmp"/binaryen-version_125/bin/wasm-merge "$tmp"/binaryen-version_125/bin/wasm-opt "$HOME/.local/bin/"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        PATH="$HOME/.local/bin:$PATH"
+        extism-js --version
+        wasm-merge --version
+        wasm-opt --version
