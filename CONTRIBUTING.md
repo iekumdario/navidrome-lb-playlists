@@ -1,6 +1,6 @@
 # Contributing
 
-This is a personal project that I share as-is. **I'm not accepting pull requests**, and I may not respond to issues or feature requests. I'd rather keep the scope small than maintain a project for other people.
+This is a personal project that I share as-is. You may open pull requests but I'll review/merge on my terms. I may not respond to issues or feature requests. I did this on my free time and would rather keep the scope small than maintain a project for other people.
 
 You're welcome to fork it and change it however you like. It's [MIT licensed](LICENSE).
 
