@@ -5,7 +5,7 @@
 > - This plugin was **vibe coded**: written with an AI assistant, and I haven't reviewed every line by hand.
 > - It has been tested **only on Navidrome 0.65.0 (b2debbb3)**. Other versions may not work, or may behave differently.
 > - **Use it at your own risk.** It creates, renames and overwrites playlists in your Navidrome library, and it sends requests to ListenBrainz if you turn those features on. Back up your data first. There is no warranty (see [LICENSE](LICENSE)).
-> - It's shared as-is. I'm not accepting pull requests (see [CONTRIBUTING.md](CONTRIBUTING.md)), but forks are welcome.
+> - It's shared as-is. Pull requests are welcome, but I'll review and merge them on my own terms (see [CONTRIBUTING.md](CONTRIBUTING.md)). Forks are welcome too.
 
 A Navidrome plugin, written in JavaScript, that creates these playlists for each configured user:
 
