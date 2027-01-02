@@ -56,7 +56,7 @@
         "statsServer": {
           "type": "string",
           "title": "Stats server address (optional)",
-          "description": "For a server on your home network that offers listening stats in the ListenBrainz API format. Use its IP address, for example http://192.168.1.10:8060. Top 100, Wrapped and On Repeat then use it wherever their listening data is ListenBrainz. Leave empty to use ListenBrainz."
+          "description": "For a server on your home network that offers listening stats in the ListenBrainz API format. Use its IP address, for example http://192.168.1.10:8060, even if it runs on the same machine as Navidrome (localhost and 127.0.0.1 don't work). Top 100, Wrapped and On Repeat then use it wherever their listening data is ListenBrainz. Leave empty to use ListenBrainz."
         },
         "users": {
           "type": "array",
