@@ -79,6 +79,16 @@ function getUserConfigs() {
   return result;
 }
 
+/**
+ * Base URL of a custom stats server, ending in "/1" like ListenBrainz's, or "" for ListenBrainz itself.
+ * "192.168.1.10:8060" and "http://192.168.1.10:8060/1/" mean the same. Navidrome decides which hosts are allowed.
+ */
+function statsServerUrl(raw) {
+  const url = (typeof raw === "string" ? raw : "").trim().replace(/\/+$/, "");
+  if (!url) return "";
+  return (/^https?:\/\//i.test(url) ? url : "http://" + url).replace(/\/1$/, "") + "/1";
+}
+
 /** Plugin-wide settings. Used as-is when the config has never been saved. */
 function getSettings() {
   const prefix = Config.get("playlistPrefix");
@@ -86,6 +96,7 @@ function getSettings() {
   return {
     // Missing (never saved, or field cleared in the UI) -> default prefix.
     playlistPrefix: prefix == null ? "4U - " : String(prefix),
+    statsServer: statsServerUrl(Config.get("statsServer")),
     minMatches: Number.isFinite(min) && min >= 1 ? min : 10,
   };
 }

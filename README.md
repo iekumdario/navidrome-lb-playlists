@@ -25,7 +25,7 @@ What each run does:
 - **"Created for you" playlists:** imported as soon as ListenBrainz publishes one the plugin hasn't imported yet. A late Weekly Jams is picked up the day it appears.
 - **Monthly and yearly playlists:** built once per month or year. With the ListenBrainz source, they're only built once the stats cover the expected period: On Repeat needs last month, Wrapped needs last year, and Top 100 needs stats computed this month. ListenBrainz stats often lag by a couple of weeks. Until they catch up, the plugin logs the period the stats still cover and checks again the next day.
 
-With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per daily run (account check + playlist list), and another 2 for the run 12 hours later if they have Daily Jams, Weekly Jams or Weekly Exploration turned on. Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
+With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per daily run (account check + playlist list), and another 2 for the run 12 hours later if they have Daily Jams, Weekly Jams or Weekly Exploration turned on. Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. With your own stats server, the stats requests and one more user check go there instead. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
 
 Wrapped year boundaries are UTC.
 
@@ -97,11 +97,12 @@ npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
 2. Download `lb-playlists.ndp` from the [latest release](https://github.com/iekumdario/navidrome-lb-playlists/releases/latest) (or build it, see above) and copy it into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID, so don't rename it. Each release also has an `lb-playlists.ndp.sha256` checksum.
 3. In the Navidrome web UI, open the plugin settings. Turn on "Allow all users" or pick specific users, then enable the plugin.
 
-Three plugin-wide settings apply to all users:
+Four plugin-wide settings apply to all users:
 
 - **Playlist name prefix** (default `4U - `) is added to every generated playlist name, so they sort together. Changing it renames each existing playlist the next time it's updated.
 - **Minimum songs to update a playlist** (default 10): if fewer songs than this are found in the library, the existing playlist is left unchanged and a warning is logged.
 - **Daily run time** (`HH:MM`, server time, default empty): when the daily run happens. Empty means a random time picked on first install and kept. Changes apply when the plugin is reloaded.
+- **Stats server address** (default empty): use another server instead of ListenBrainz for listening stats. See [Use your own stats server](#use-your-own-stats-server).
 
 Every user the plugin can access is enrolled automatically. By default every playlist built from Navidrome data is on, the ListenBrainz-only playlists (Daily Jams, Weekly Jams, Weekly Exploration) are off, and Top 100, Wrapped and On Repeat use Navidrome listening data, so no ListenBrainz account is needed. Add a **per-user override** when a user needs something different: ListenBrainz playlists or listening data (their Navidrome username is used as their ListenBrainz username unless you set another), fewer playlists, or no playlists at all ("Generate playlists for this user" off).
 
@@ -112,6 +113,22 @@ If a user's ListenBrainz account doesn't exist, the plugin logs a warning and sk
 About 30 seconds after the plugin is enabled, it runs every generator once. After that it follows the schedules above.
 
 That first run (and the first run after re-enabling the plugin) also builds a Wrapped playlist for every earlier year the user has plays in, from the year before last back to the year of their first play. Years that already have a playlist are left alone, and years without plays are skipped. This backfill needs the Navidrome source.
+
+### Use your own stats server
+
+ListenBrainz can take weeks to calculate stats. If a server on your home network offers the same stats in the [ListenBrainz API](https://listenbrainz.readthedocs.io/en/latest/users/api/index.html) format, the plugin can use that one instead:
+
+1. Set **Stats server address** to its **IP address**, for example `http://192.168.1.10:8060`. The `/1` at the end is added if it's missing.
+2. In the override of each user who should use it, set the listening data to ListenBrainz. Their ListenBrainz username is also their name on the stats server.
+3. If the server asks for a token, add it as that user's **Stats server token**. It is only sent to that server, and the ListenBrainz token only to ListenBrainz.
+
+- **What uses it:** Top 100, Wrapped and On Repeat, for users whose listening data is ListenBrainz. Daily Jams, Weekly Jams and Weekly Exploration still come from ListenBrainz, because only ListenBrainz makes them.
+- **Which addresses work:** `10.x.x.x`, `172.16.x.x` to `172.31.x.x`, and `192.168.x.x`. Names such as `localhost`, `server.local` or a Docker container's name don't work, because Navidrome only lets a plugin reach the hosts in its manifest. For another address, change `requiredHosts` in `manifest.json` and build the plugin yourself.
+- **On the same machine as Navidrome:** you still need that machine's own network address, such as `192.168.1.10`. `localhost` and `127.0.0.1` are refused, and inside a Docker container they would mean the container itself. On Linux, `hostname -I` lists the machine's addresses; pick the one from your home network. Give the machine a fixed address in your router, so that it doesn't change.
+- **If it is down or doesn't know the user,** existing playlists stay as they are and the plugin tries again on the next daily run.
+- **Changing the address** rebuilds those playlists on the next run.
+
+The server has to answer `GET /1/user/<name>/listen-count` and `GET /1/stats/user/<name>/recordings?range=<all_time|month|year>&count=<n>`, with periods in UTC.
 
 ## Debugging
 

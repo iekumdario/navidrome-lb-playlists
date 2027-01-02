@@ -5,8 +5,8 @@
   "description": "Generates Top 100, yearly Wrapped, On Repeat, Library Exploration and Forgotten Favorites playlists from Navidrome listening data. Optionally imports ListenBrainz Daily Jams, Weekly Jams and Weekly Exploration, and can use ListenBrainz stats instead.",
   "permissions": {
     "http": {
-      "reason": "Fetch playlists and listening statistics from the ListenBrainz API",
-      "requiredHosts": ["api.listenbrainz.org"]
+      "reason": "Fetch playlists and listening statistics from the ListenBrainz API, or statistics from a server on your home network if you set one",
+      "requiredHosts": ["api.listenbrainz.org", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
     },
     "scheduler": {
       "reason": "Refresh playlists daily, weekly, monthly and yearly"
@@ -53,6 +53,11 @@
           "title": "Daily run time (HH:MM, server time)",
           "description": "Leave empty to use a random time picked when the plugin is first installed, so not every server queries ListenBrainz at once. ListenBrainz playlists are also checked 12 hours later."
         },
+        "statsServer": {
+          "type": "string",
+          "title": "Stats server address (optional)",
+          "description": "For a server on your home network that offers listening stats in the ListenBrainz API format. Use its IP address, for example http://192.168.1.10:8060, even if it runs on the same machine as Navidrome (localhost and 127.0.0.1 don't work). Top 100, Wrapped and On Repeat then use it wherever their listening data is ListenBrainz. Leave empty to use ListenBrainz."
+        },
         "users": {
           "type": "array",
           "title": "Per-user overrides",
@@ -78,6 +83,11 @@
                 "type": "string",
                 "title": "ListenBrainz token (optional)",
                 "description": "Optional. Might help if listenbrainz sourced playlists are not being generated"
+              },
+              "statsToken": {
+                "type": "string",
+                "title": "Stats server token (optional)",
+                "description": "Only if the stats server set above asks for one. Never sent to ListenBrainz."
               },
               "statsSource": {
                 "type": "string",
@@ -128,6 +138,7 @@
             { "type": "Control", "scope": "#/properties/dailyRunTime" }
           ]
         },
+        { "type": "Control", "scope": "#/properties/statsServer" },
         {
           "type": "Control",
           "scope": "#/properties/users",
@@ -158,7 +169,13 @@
                 { "type": "Control", "scope": "#/properties/weeklyJams" },
                 { "type": "Control", "scope": "#/properties/weeklyExploration" },
                 { "type": "Label", "text": "Navidrome or ListenBrainz sourced" },
-                { "type": "Control", "scope": "#/properties/statsSource" },
+                {
+                  "type": "HorizontalLayout",
+                  "elements": [
+                    { "type": "Control", "scope": "#/properties/statsSource" },
+                    { "type": "Control", "scope": "#/properties/statsToken", "options": { "format": "password" } }
+                  ]
+                },
                 {
                   "type": "HorizontalLayout",
                   "elements": [

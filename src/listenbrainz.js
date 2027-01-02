@@ -4,6 +4,14 @@
 const { httpSend } = require("./host");
 
 const API = "https://api.listenbrainz.org/1";
+
+/**
+ * Where a request goes: { name, base, token }. The token belongs to that server, so it is never sent to another one.
+ * Only stats and the user check can use a custom server; playlists always come from ListenBrainz.
+ */
+const listenBrainz = (token) => ({ name: "ListenBrainz", base: API, token });
+const statsServer = (base, token) => ({ name: "Stats server", base, token });
+
 // ListenBrainz requires an identifying User-Agent: "Application name/<version> ( contact-url )".
 // __VERSION__ is filled in from package.json by esbuild (see esbuild.js); it is undefined in tests.
 const VERSION = typeof __VERSION__ === "undefined" ? "dev" : __VERSION__;
@@ -12,30 +20,30 @@ const JSPF_EXT = "https://musicbrainz.org/doc/jspf#playlist";
 const JSPF_TRACK_EXT = "https://musicbrainz.org/doc/jspf#track";
 
 class ListenBrainzError extends Error {
-  constructor(path, statusCode, body) {
-    super("ListenBrainz " + path + " -> HTTP " + statusCode + ": " + (body || "").slice(0, 200));
+  constructor(name, path, statusCode, body) {
+    super(name + " " + path + " -> HTTP " + statusCode + ": " + (body || "").slice(0, 200));
     this.statusCode = statusCode;
   }
 }
 
-function get(path, token) {
+function get(path, { name, base, token }) {
   const headers = { Accept: "application/json", "User-Agent": USER_AGENT };
   if (token) headers.Authorization = "Token " + token;
-  const resp = httpSend({ url: API + path, headers });
+  const resp = httpSend({ url: base + path, headers });
   if (resp.statusCode === 204) return null; // e.g. stats not calculated yet
   if (resp.statusCode < 200 || resp.statusCode >= 300) {
-    throw new ListenBrainzError(path, resp.statusCode, resp.body);
+    throw new ListenBrainzError(name, path, resp.statusCode, resp.body);
   }
   return JSON.parse(resp.body);
 }
 
 /**
- * Returns true if the ListenBrainz user exists, false if ListenBrainz says it doesn't (404).
+ * Returns true if the user exists on that server, false if it says they don't (404).
  * Other failures (network, 5xx, rate limiting) are thrown so they aren't mistaken for "missing".
  */
-function userExists(lbUser, token) {
+function userExists(lbUser, server = listenBrainz()) {
   try {
-    get("/user/" + encodeURIComponent(lbUser) + "/listen-count", token);
+    get("/user/" + encodeURIComponent(lbUser) + "/listen-count", server);
     return true;
   } catch (e) {
     if (e instanceof ListenBrainzError && e.statusCode === 404) return false;
@@ -59,7 +67,7 @@ function mbidFromUrl(url) {
  * e.g. "daily-jams", "weekly-jams", "weekly-exploration".
  */
 function listCreatedForPlaylists(lbUser, token) {
-  const data = get("/user/" + encodeURIComponent(lbUser) + "/playlists/createdfor?count=100", token);
+  const data = get("/user/" + encodeURIComponent(lbUser) + "/playlists/createdfor?count=100", listenBrainz(token));
   const list = data && Array.isArray(data.playlists) ? data.playlists : [];
   return list.filter((e) => e && e.playlist).map(({ playlist: p }) => {
     const meta = (p.extension && p.extension[JSPF_EXT]) || {};
@@ -75,7 +83,7 @@ function listCreatedForPlaylists(lbUser, token) {
 
 /** Fetches a playlist's tracks as matcher SongRefs. */
 function getPlaylistSongs(mbid, token) {
-  const full = get("/playlist/" + mbid, token);
+  const full = get("/playlist/" + mbid, listenBrainz(token));
   const tracks = (full && full.playlist && full.playlist.track) || [];
   return tracks.map((t) => {
     const id = Array.isArray(t.identifier) ? t.identifier[0] : t.identifier;
@@ -92,15 +100,15 @@ function getPlaylistSongs(mbid, token) {
 }
 
 /**
- * Top recordings from ListenBrainz stats.
+ * Top recordings from the stats of ListenBrainz, or of a server with the same API.
  * range: "all_time" | "month" (previous calendar month) | "year" (previous calendar year) | ...
  * Returns { songs: [SongRef], fromTs, toTs, lastUpdated } (unix seconds),
- * or null when ListenBrainz hasn't calculated these stats yet.
+ * or null when the server hasn't calculated these stats yet.
  */
-function getTopRecordings(lbUser, token, range, count) {
+function getTopRecordings(lbUser, server, range, count) {
   const data = get(
     "/stats/user/" + encodeURIComponent(lbUser) + "/recordings?range=" + range + "&count=" + Math.min(count, 1000),
-    token
+    server
   );
   const p = data && data.payload;
   if (!p) return null;
@@ -117,4 +125,4 @@ function getTopRecordings(lbUser, token, range, count) {
   };
 }
 
-module.exports = { ListenBrainzError, cleanText, userExists, listCreatedForPlaylists, getPlaylistSongs, getTopRecordings };
+module.exports = { ListenBrainzError, listenBrainz, statsServer, cleanText, userExists, listCreatedForPlaylists, getPlaylistSongs, getTopRecordings };
