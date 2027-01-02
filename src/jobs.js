@@ -9,7 +9,8 @@
 //    we haven't imported yet (tracked by its MBID).
 //  - Top 100 / On Repeat / Wrapped run once per period (month or year). With the
 //    ListenBrainz source, a run only counts if the stats cover the expected
-//    period; otherwise we try again the next day.
+//    period; otherwise we try again the next day. Those stats can also come from
+//    another server with the same API (the "statsServer" setting).
 //
 // Progress is kept in the KV store under "state:<user>:<generator>".
 
@@ -54,6 +55,13 @@ function calendar(nowMs) {
 
 /** Data source ("navidrome" | "listenbrainz") for a Top 100 / Wrapped / On Repeat playlist. */
 const sourceOf = (user, flag) => user[flag + "Source"];
+
+/** The server a ListenBrainz-sourced playlist is built from. Only ListenBrainz makes "created for you" playlists. */
+function serverOf(user, flag, settings) {
+  return settings.statsServer && !(flag in CREATED_FOR)
+    ? lb.statsServer(settings.statsServer, user.statsToken)
+    : lb.listenBrainz(user.listenbrainzToken);
+}
 
 const stateKey = (user, gen) => "state:" + user.username + ":" + gen;
 const getState = (user, gen) => host.kvGet(stateKey(user, gen)) || {};
@@ -109,16 +117,17 @@ function save(ctx, user, key, name, ids, comment) {
 // run() returns true when the period is finished (playlist written, or skipped for having too
 // few songs), false when the ListenBrainz stats are stale (retried on the next daily run).
 
-/** Fetches ListenBrainz stats and returns matched song IDs, or null if `isFresh` rejects them. */
-function lbTopSongs(user, range, limit, isFresh, label) {
-  const stats = lb.getTopRecordings(user.listenbrainzUser, user.listenbrainzToken, range, limit * OVERFETCH);
+/** Fetches stats from ListenBrainz or the custom server and returns matched song IDs, or null if `isFresh` rejects them. */
+function lbTopSongs(user, flag, ctx, range, limit, isFresh, label) {
+  const server = serverOf(user, flag, ctx.settings);
+  const stats = lb.getTopRecordings(user.listenbrainzUser, server, range, limit * OVERFETCH);
   if (!stats) {
-    console.info(label + ": ListenBrainz hasn't calculated '" + range + "' stats for " + user.listenbrainzUser + " yet; will retry tomorrow");
+    console.info(label + ": " + server.name + " hasn't calculated '" + range + "' stats for " + user.listenbrainzUser + " yet; will retry tomorrow");
     return null;
   }
   if (!isFresh(stats)) {
     console.info(
-      label + ": ListenBrainz '" + range + "' stats for " + user.listenbrainzUser + " still cover " +
+      label + ": " + server.name + " '" + range + "' stats for " + user.listenbrainzUser + " still cover " +
         fmtDay(stats.fromTs) + " to " + fmtDay(stats.toTs) + " (computed " + fmtDay(stats.lastUpdated) + "); will retry tomorrow"
     );
     return null;
@@ -133,7 +142,7 @@ const PERIODIC = {
       const { cal } = ctx;
       const ids =
         sourceOf(user, "topAllTime") === "listenbrainz"
-          ? lbTopSongs(user, "all_time", 100, (s) => s.lastUpdated >= cal.startOfMonth, "Top 100")
+          ? lbTopSongs(user, "topAllTime", ctx, "all_time", 100, (s) => s.lastUpdated >= cal.startOfMonth, "Top 100")
           : nd.topPlayed(user.username, undefined, undefined, 100);
       if (!ids) return false;
       save(ctx, user, "topAllTime", "Top 100 All Time", ids, "Most played songs of all time");
@@ -148,7 +157,7 @@ const PERIODIC = {
       // ListenBrainz "month" = previous calendar month; Navidrome = rolling 30 days.
       const ids =
         sourceOf(user, "onRepeat") === "listenbrainz"
-          ? lbTopSongs(user, "month", 50, (s) => s.fromTs === cal.startOfPrevMonth, "On Repeat")
+          ? lbTopSongs(user, "onRepeat", ctx, "month", 50, (s) => s.fromTs === cal.startOfPrevMonth, "On Repeat")
           : nd.topPlayed(user.username, cal.now - 30 * DAY, cal.now, 50);
       if (!ids) return false;
       save(ctx, user, "onRepeat", "On Repeat", ids, "Most played songs of the last month");
@@ -185,7 +194,7 @@ const PERIODIC = {
       const lastYear = cal.year - 1;
       if (sourceOf(user, "yearlyWrapped") === "listenbrainz") {
         // ListenBrainz stats only expose the previous calendar year ("year").
-        const ids = lbTopSongs(user, "year", 100, (s) => s.fromTs === cal.startOfPrevYear, "Wrapped");
+        const ids = lbTopSongs(user, "yearlyWrapped", ctx, "year", 100, (s) => s.fromTs === cal.startOfPrevYear, "Wrapped");
         if (!ids) return false;
         saveWrapped(ctx, user, lastYear, ids);
         return true;
@@ -239,8 +248,8 @@ function runPeriodic(flag, user, ctx) {
   const gen = PERIODIC[flag];
   const period = gen.period(ctx.cal);
   const state = getState(user, flag);
-  // Regenerate if this period hasn't been done yet, or the user switched data source.
-  const source = sourceOf(user, flag);
+  // Regenerate if this period hasn't been done yet, or the user switched data source or server.
+  const source = sourceOf(user, flag) === "listenbrainz" && ctx.settings.statsServer ? ctx.settings.statsServer : sourceOf(user, flag);
   if (state.period === period && state.source === source) return;
   if (gen.run(user, ctx)) {
     setState(user, flag, { period, source, at: ctx.cal.now });
@@ -253,6 +262,8 @@ function runPeriodic(flag, user, ctx) {
 // the KV store for a week so we don't query ListenBrainz on every run. Setting a
 // different "listenbrainzUser" in the config triggers a fresh check right away.
 // (Plugins can't write to their own config, so this lives in the KV store.)
+// A custom stats server is checked separately and on every run: it is the user's own,
+// so there's no need to spare it, and a name added there works the next day.
 
 const MISSING_TTL = 7 * DAY;
 
@@ -260,27 +271,34 @@ function needsListenBrainz(user, flag) {
   return flag in CREATED_FOR || sourceOf(user, flag) === "listenbrainz";
 }
 
-/** Returns true if the user's ListenBrainz account is usable. Cached per run in `cache`. */
-function listenBrainzAvailable(user, cache) {
-  if (cache.has(user.username)) return cache.get(user.username);
+/** Returns true if the user exists on the server. Cached per run and server in `cache`. */
+function accountAvailable(user, server, cache) {
+  const cacheKey = server.base + " " + user.username;
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
 
+  const custom = server.name !== "ListenBrainz";
   const kvKey = "lb-missing:" + user.username;
-  const missing = host.kvGet(kvKey);
+  const missing = custom ? null : host.kvGet(kvKey);
   let ok;
   if (missing && missing.lbUser === user.listenbrainzUser) {
     ok = false; // known missing; the KV entry expires after MISSING_TTL
   } else {
     try {
-      ok = lb.userExists(user.listenbrainzUser, user.listenbrainzToken);
+      ok = lb.userExists(user.listenbrainzUser, server);
     } catch (e) {
-      // ListenBrainz is down or rate limiting: skip it for this user until the next run instead
+      // The server is down or rate limiting: skip it for this user until the next run instead
       // of retrying once per playlist.
-      console.warn("ListenBrainz check failed for " + user.listenbrainzUser + "; skipping ListenBrainz playlists this run: " + e);
-      cache.set(user.username, false);
+      console.warn(server.name + " check failed for " + user.listenbrainzUser + "; skipping its playlists this run: " + e);
+      cache.set(cacheKey, false);
       return false;
     }
     if (ok) {
       if (missing) host.kvDelete(kvKey);
+    } else if (custom) {
+      console.warn(
+        "User '" + user.listenbrainzUser + "' not found on the stats server for Navidrome user '" + user.username +
+          "'. Skipping the playlists that use it; will check again on the next run."
+      );
     } else {
       host.kvSetWithTtl(kvKey, { lbUser: user.listenbrainzUser, checkedAt: Date.now() }, MISSING_TTL);
       console.warn(
@@ -289,7 +307,7 @@ function listenBrainzAvailable(user, cache) {
       );
     }
   }
-  cache.set(user.username, ok);
+  cache.set(cacheKey, ok);
   return ok;
 }
 
@@ -303,7 +321,7 @@ const GENERATORS = [
 
 /**
  * Runs every enabled generator for every user.
- * settings: { playlistPrefix, minMatches }. `nowMs` is injectable for tests.
+ * settings: { playlistPrefix, minMatches, statsServer }. `nowMs` is injectable for tests.
  * With scope "createdFor" only the ListenBrainz "created for you" imports run, so the
  * twelve-hours-later run costs nothing for users who don't have those playlists turned on.
  */
@@ -326,7 +344,7 @@ function runDaily(users, settings, nowMs = Date.now(), scope = "all") {
       if (!user[flag]) continue;
       if (scope === "createdFor" && !(flag in CREATED_FOR)) continue;
       try {
-        if (needsListenBrainz(user, flag) && !listenBrainzAvailable(user, lbCache)) continue;
+        if (needsListenBrainz(user, flag) && !accountAvailable(user, serverOf(user, flag, settings), lbCache)) continue;
         run(flag, user, ctx);
       } catch (e) {
         // One failing user/playlist must not stop the others.
