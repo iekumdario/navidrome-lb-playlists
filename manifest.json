@@ -139,6 +139,7 @@
           ]
         },
         { "type": "Control", "scope": "#/properties/statsServer" },
+        { "type": "Label", "text": "⚠️ Warning: changing the stats server address replaces the songs in existing Top 100, Wrapped and On Repeat playlists, earlier years included. To keep a playlist as it is, first copy its songs to a new playlist or export it." },
         {
           "type": "Control",
           "scope": "#/properties/users",
@@ -176,6 +177,7 @@
                     { "type": "Control", "scope": "#/properties/statsToken", "options": { "format": "password" } }
                   ]
                 },
+                { "type": "Label", "text": "⚠️ Warning: changing the listening data replaces the songs in existing Top 100, Wrapped and On Repeat playlists, earlier years included. To keep a playlist as it is, first copy its songs to a new playlist or export it." },
                 {
                   "type": "HorizontalLayout",
                   "elements": [
