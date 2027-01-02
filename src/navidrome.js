@@ -2,6 +2,13 @@
 
 const host = require("./host");
 
+/** IDs of the playlists this user owns. getPlaylists also lists other users' public ones. */
+function ownPlaylistIds(username) {
+  const lists = host.subsonic("getPlaylists", username).playlists;
+  const all = (lists && lists.playlist) || [];
+  return new Set(all.filter((p) => String(p.owner || "").toLowerCase() === username.toLowerCase()).map((p) => p.id));
+}
+
 /**
  * Creates or replaces the songs of the playlist identified by `key` for `username`.
  * The playlist ID is remembered in the KV store so renames by the user don't create duplicates.
@@ -12,12 +19,7 @@ function upsertPlaylist(username, key, name, songIds, comment) {
 
   // Make sure the stored playlist still exists (the user may have deleted it).
   let playlistId = null;
-  if (known && known.id) {
-    const lists = host.subsonic("getPlaylists", username).playlists;
-    const all = (lists && lists.playlist) || [];
-    // getPlaylists also lists other users' public playlists: only reuse one this user owns.
-    if (all.some((p) => p.id === known.id && String(p.owner || "").toLowerCase() === username.toLowerCase())) playlistId = known.id;
-  }
+  if (known && known.id && ownPlaylistIds(username).has(known.id)) playlistId = known.id;
 
   // createPlaylist with playlistId replaces the playlist's songs.
   const params = { songId: songIds };
@@ -81,4 +83,4 @@ function topNotPlayedSince(username, cutoff, limit, exclude = new Set()) {
     .map(([id]) => id);
 }
 
-module.exports = { upsertPlaylist, matchToLibrary, topPlayed, topNotPlayedSince, firstScrobbleTimestamp: host.firstScrobbleTimestamp };
+module.exports = { upsertPlaylist, ownPlaylistIds, matchToLibrary, topPlayed, topNotPlayedSince, firstScrobbleTimestamp: host.firstScrobbleTimestamp };

@@ -123,3 +123,90 @@ test("another user name or server starts over", () => {
   t.settings.statsServer = "";
   assert.strictEqual(t.run().length, 5);
 });
+
+// ---- Changing the source of Wrapped ----
+
+/** Wrapped of 2022 and 2023 made from Navidrome, then the source changes to a custom server. */
+function switched(reports, options) {
+  const t = setup(reports, { statsServer: SERVER, ...options });
+  const plays = { 2022: 3, 2023: 3 };
+  t.plays = plays;
+  t.host.firstScrobbleTimestamp = () => Date.UTC(2022, 3, 1) / 1000;
+  t.host.forEachScrobble = (user, from, to, cb) => {
+    const year = new Date(from * 1000).getUTCFullYear();
+    for (let i = 0; i < (plays[year] || 0); i++) cb({ mediaFileId: "nd" + year + "_" + i });
+  };
+  const existing = (t.existing = new Map());
+  t.host.subsonic = (endpoint, user, params) => {
+    if (endpoint === "getPlaylists") return { playlists: { playlist: [...existing.keys()].map((id) => ({ id, owner: "Alice" })) } };
+    if (endpoint !== "createPlaylist") return {};
+    const id = params.playlistId || "id-" + params.name;
+    t.created = (t.created || 0) + (params.playlistId ? 0 : 1);
+    existing.set(id, params.songId);
+    return { playlist: { id } };
+  };
+  t.user.yearlyWrappedSource = "navidrome";
+  t.run();
+  assert.deepStrictEqual([...existing.keys()].sort(), ["id-2022 Wrapped", "id-2023 Wrapped"]);
+  t.created = 0;
+  t.user.yearlyWrappedSource = "listenbrainz";
+  return t;
+}
+
+test("changing the source makes earlier years again, once, in the same playlists", () => {
+  const t = switched({ 2024: [song(0)], 2023: [song(1)], 2022: [song(2)] });
+  t.run();
+  assert.deepStrictEqual(Object.fromEntries(t.existing), { "id-2022 Wrapped": ["S2"], "id-2023 Wrapped": ["S1"], "id-2024 Wrapped": ["S0"] });
+  assert.strictEqual(t.created, 1); // only 2024 is new
+  assert.deepStrictEqual(t.run(), []);
+
+  t.user.yearlyWrappedSource = "navidrome";
+  t.run();
+  assert.strictEqual(t.existing.get("id-2022 Wrapped").length, 3);
+  assert.deepStrictEqual(t.existing.get("id-2024 Wrapped"), ["S0"]); // no plays in Navidrome: kept
+});
+
+test("a year the new source has too little for keeps its playlist", () => {
+  const t = switched({ 2023: [song(1)], 2022: [] }, { minMatches: 2 });
+  t.run();
+  assert.deepStrictEqual([...t.existing.values()].map((ids) => ids.length), [3, 3]);
+  t.run();
+  t.run(DEC); // 2023 is tried again
+  assert.deepStrictEqual([...t.existing.values()].map((ids) => ids.length), [3, 3]);
+});
+
+test("a playlist the user deleted stays deleted", () => {
+  const t = switched({ 2023: [song(1)], 2022: [song(2)] });
+  t.existing.delete("id-2022 Wrapped");
+  assert.ok(!t.run().includes(2022));
+  t.reload();
+  t.run();
+  assert.deepStrictEqual(Object.fromEntries(t.existing), { "id-2023 Wrapped": ["S1"] });
+});
+
+test("a change to ListenBrainz is spread over several runs, and goes on after a failure", () => {
+  const reports = { 2023: [song(1)], 2022: 500 };
+  const t = switched(reports, { statsServer: "" });
+  assert.deepStrictEqual(t.run(), [2024, 2023, 2022]);
+  assert.strictEqual(t.existing.get("id-2022 Wrapped").length, 3);
+  reports[2022] = [song(2)];
+  assert.deepStrictEqual(t.run(), years(2022, 2018));
+  assert.deepStrictEqual(t.existing.get("id-2022 Wrapped"), ["S2"]);
+});
+
+test("changing the stats server makes earlier years again", () => {
+  const reports = { 2023: [song(1)], 2022: [song(2)] };
+  const t = switched(reports);
+  t.run();
+  reports[2023] = [song(7)];
+  t.settings.statsServer = "http://192.168.1.11:8060/1";
+  t.run();
+  assert.deepStrictEqual(t.existing.get("id-2023 Wrapped"), ["S7"]);
+});
+
+test("updating the plugin doesn't replace playlists, as their source wasn't remembered yet", () => {
+  const t = switched({ 2023: [song(1)], 2022: [song(2)] });
+  t.host.kvDelete("state:alice:wrappedRebuild");
+  t.run();
+  assert.deepStrictEqual([...t.existing.values()].map((ids) => ids.length), [3, 3]);
+});

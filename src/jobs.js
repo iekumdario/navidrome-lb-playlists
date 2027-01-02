@@ -56,6 +56,12 @@ function calendar(nowMs) {
 /** Data source ("navidrome" | "listenbrainz") for a Top 100 / Wrapped / On Repeat playlist. */
 const sourceOf = (user, flag) => user[flag + "Source"];
 
+/** Names where a playlist's data comes from: "navidrome", "listenbrainz" or the custom server's address. */
+function sourceName(user, flag, settings) {
+  const source = sourceOf(user, flag);
+  return source === "listenbrainz" && settings.statsServer ? settings.statsServer : source;
+}
+
 /** The server a ListenBrainz-sourced playlist is built from. Only ListenBrainz makes "created for you" playlists. */
 function serverOf(user, flag, settings) {
   return settings.statsServer && !(flag in CREATED_FOR)
@@ -218,21 +224,51 @@ function saveWrapped(ctx, user, year, ids) {
 // year before last down to the year of the user's first play. Runs on the first run for a user and again after the
 // plugin is (re-)enabled (nd_on_init calls resetBackfill). Years that already have a playlist are
 // skipped, so repeating it is cheap. With the ListenBrainz source, see backfillFromReports.
+//
+// When the source of Wrapped changes, the years that have a playlist are made again from the new one, in the same
+// playlist. A year keeps its playlist if the new source has too little for it, and a playlist the user deleted
+// stays deleted.
 
 const BACKFILL = "wrappedBackfill";
-const hasWrapped = (user, year) => host.kvGet("playlist:" + user.username + ":wrapped:" + year);
+const FIRST_REPORT = 2002; // ListenBrainz has no reports for earlier years
+const REBUILD = "wrappedRebuild"; // { source, years: [still to make again from it] }
+const wrappedOf = (user, year) => host.kvGet("playlist:" + user.username + ":wrapped:" + year);
+
+/** The years whose playlist has to be made again. Playlists from before this was remembered count as up to date. */
+function yearsToRebuild(flag, user, ctx) {
+  const source = sourceName(user, flag, ctx.settings);
+  let { source: before, years = [] } = getState(user, REBUILD);
+  if (before !== source) {
+    years = [];
+    for (let y = ctx.cal.year - 2; before && y >= FIRST_REPORT; y--) if (wrappedOf(user, y)) years.push(y);
+    host.kvDelete(stateKey(user, BACKFILL)); // the new source may also have years without a playlist
+  }
+  if (years.length) {
+    const ids = nd.ownPlaylistIds(user.username);
+    years = years.filter((y) => ids.has((wrappedOf(user, y) || {}).id));
+  }
+  setState(user, REBUILD, { source, years });
+  return years;
+}
+
+function rebuilt(user, year) {
+  const state = getState(user, REBUILD);
+  if (state.years.includes(year)) setState(user, REBUILD, { ...state, years: state.years.filter((y) => y !== year) });
+}
 
 function runWrappedBackfill(flag, user, ctx) {
-  if ((user.yearlyWrappedSource || user.statsSource) !== "navidrome") return backfillFromReports(flag, user, ctx);
+  const rebuild = yearsToRebuild(flag, user, ctx);
+  if (sourceOf(user, flag) !== "navidrome") return backfillFromReports(flag, user, ctx, rebuild);
   const state = getState(user, BACKFILL);
   if (state.done) return;
 
   const first = nd.firstScrobbleTimestamp(user.username);
   const earliest = first == null ? Infinity : new Date(first * 1000).getUTCFullYear();
   for (let y = ctx.cal.year - 2; y >= earliest; y--) {
-    if (hasWrapped(user, y)) continue;
+    if (wrappedOf(user, y) && !rebuild.includes(y)) continue;
     const ids = nd.topPlayed(user.username, ...yearBounds(y), 100);
     saveWrapped(ctx, user, y, ids); // empty years are skipped; a gap doesn't hide earlier years
+    rebuilt(user, y);
   }
   setState(user, BACKFILL, { done: true, at: ctx.cal.now });
 }
@@ -245,10 +281,9 @@ function runWrappedBackfill(flag, user, ctx) {
 //           Tried again the next month.
 
 const REPORTS = "wrappedReports";
-const FIRST_REPORT = 2002; // ListenBrainz has no reports for earlier years
 const REPORTS_PER_RUN = 5; // a custom server is the user's own, so it isn't limited
 
-function backfillFromReports(flag, user, ctx) {
+function backfillFromReports(flag, user, ctx, rebuild) {
   const { cal } = ctx;
   const server = serverOf(user, flag, ctx.settings);
   let state = getState(user, REPORTS);
@@ -257,15 +292,18 @@ function backfillFromReports(flag, user, ctx) {
   }
   let left = ctx.settings.statsServer ? Infinity : REPORTS_PER_RUN;
   for (let y = cal.year - 2; y >= FIRST_REPORT && left > 0; y--) {
-    if (hasWrapped(user, y) || state.empty.includes(y) || state.later[y] === cal.monthKey) continue;
+    if (state.empty.includes(y) && rebuild.includes(y)) rebuilt(user, y); // nothing to make it from
+    if ((wrappedOf(user, y) && !rebuild.includes(y)) || state.empty.includes(y) || state.later[y] === cal.monthKey) continue;
     left--;
     const songs = lb.getYearRecordings(user.listenbrainzUser, server, y); // a failure ends this run; the next one goes on here
     if (songs && !songs.length) {
       state.empty.push(y);
+      rebuilt(user, y);
     } else if (!songs || !saveWrapped(ctx, user, y, nd.matchToLibrary(songs, user.username).slice(0, 100))) {
       state.later[y] = cal.monthKey;
     } else {
       delete state.later[y];
+      rebuilt(user, y);
     }
     setState(user, REPORTS, state);
   }
@@ -289,7 +327,7 @@ function runPeriodic(flag, user, ctx) {
   const period = gen.period(ctx.cal);
   const state = getState(user, flag);
   // Regenerate if this period hasn't been done yet, or the user switched data source or server.
-  const source = sourceOf(user, flag) === "listenbrainz" && ctx.settings.statsServer ? ctx.settings.statsServer : sourceOf(user, flag);
+  const source = sourceName(user, flag, ctx.settings);
   if (state.period === period && state.source === source) return;
   if (gen.run(user, ctx)) {
     setState(user, flag, { period, source, at: ctx.cal.now });

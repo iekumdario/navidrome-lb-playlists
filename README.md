@@ -122,6 +122,15 @@ Every user the plugin can access is enrolled automatically. By default every pla
 
 The listening data setting is a default for Top 100, Wrapped and On Repeat. Each of the three also has its own "listening data" field in the override. Leave it empty to follow the default, or set it to mix sources (for example, Wrapped from ListenBrainz and On Repeat from Navidrome). Changing a playlist's source rebuilds it on the next run.
 
+> [!WARNING]
+> Changing the listening data, or the address of [your own stats server](#use-your-own-stats-server), replaces the songs in the existing Top 100, Wrapped and On Repeat playlists that use it, including Wrapped of earlier years. To keep a playlist as it is, first copy its songs to a new playlist or export it.
+
+For Wrapped of earlier years:
+
+- A year keeps its playlist if the new source has no data for it, or too few songs in your library.
+- A playlist you deleted stays deleted.
+- ListenBrainz has at most 50 songs for an earlier year, so a playlist made from Navidrome data can become shorter.
+
 If a user's ListenBrainz account doesn't exist, the plugin logs a warning and skips that user's ListenBrainz-based playlists for 7 days. Their Navidrome-based playlists still run. Setting a different ListenBrainz username in an override triggers a new check on the next run. This result is kept in the plugin's KV store because plugins can't write to their own config.
 
 About 30 seconds after the plugin is enabled, it runs every generator once. After that it follows the schedules above.
@@ -133,7 +142,7 @@ With the ListenBrainz source, earlier years come from ListenBrainz's yearly repo
 - **They have at most 50 songs per year,** so these playlists are shorter. [Your own stats server](#use-your-own-stats-server) may offer more.
 - **The plugin asks for 5 years per daily run,** so it can take about a week to go through them all. Your own stats server is asked for all years at once.
 - **Years without listens** are not asked for again. A year without a report, or with too few songs in your library, is tried again the next month, or when you re-enable the plugin.
-- **Years that already have a Wrapped playlist are left alone,** also if it was made from Navidrome data.
+- **Years that already have a Wrapped playlist are left alone,** unless you [change the listening data](#settings).
 
 ### Use your own stats server
 
@@ -147,7 +156,7 @@ ListenBrainz can take weeks to calculate stats. If a server on your home network
 - **Which addresses work:** `10.x.x.x`, `172.16.x.x` to `172.31.x.x`, and `192.168.x.x`. Names such as `localhost`, `server.local` or a Docker container's name don't work, because Navidrome only lets a plugin reach the hosts in its manifest. For another address, change `requiredHosts` in `manifest.json` and build the plugin yourself.
 - **On the same machine as Navidrome:** you still need that machine's own network address, such as `192.168.1.10`. `localhost` and `127.0.0.1` are refused, and inside a Docker container they would mean the container itself. On Linux, `hostname -I` lists the machine's addresses; pick the one from your home network. Give the machine a fixed address in your router, so that it doesn't change.
 - **If it is down or doesn't know the user,** existing playlists stay as they are and the plugin tries again on the next daily run.
-- **Changing the address** rebuilds those playlists on the next run.
+- **Changing the address** rebuilds those playlists on the next run, including Wrapped of earlier years. Copy or export the ones you want to keep first.
 
 The server has to answer `GET /1/user/<name>/listen-count` and `GET /1/stats/user/<name>/recordings?range=<all_time|month|year>&count=<n>`, with periods in UTC. For Wrapped of earlier years it also needs `GET /1/stats/user/<name>/year-in-music/<year>` with `top_recordings`.
 
