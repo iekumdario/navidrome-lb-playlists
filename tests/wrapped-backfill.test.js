@@ -60,7 +60,7 @@ test("after resetBackfill, only deleted playlists are rebuilt", () => {
   assert.deepStrictEqual(written, ["2022 Wrapped"]);
 });
 
-test("ListenBrainz-sourced Wrapped is not backfilled", () => {
+test("ListenBrainz-sourced Wrapped doesn't use Navidrome's history", () => {
   const { host, written, user } = setup();
   user.yearlyWrappedSource = "listenbrainz";
   // Account exists; stats aren't calculated yet (204), so nothing can be written.

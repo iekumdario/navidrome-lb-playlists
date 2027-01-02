@@ -9,12 +9,13 @@ const SPAN = { all_time: Date.UTC(2002, 0, 1), month: Date.UTC(2026, 9, 1), year
 
 /** A host where `answer(url)` may return a status code to fail with; anything else gets a normal answer. */
 function fakeHost(answer = () => 200) {
-  const requests = [];
+  const requests = []; // without those for earlier years, which wrapped-reports.test.js covers
   const playlists = [];
   return Object.assign(fakeKv(), {
     requests,
     playlists,
     httpSend({ url, headers }) {
+      if (url.includes("/year-in-music/")) return { statusCode: 200, body: '{"payload":{"data":{}}}' };
       requests.push({ url, token: headers.Authorization });
       const statusCode = answer(url);
       if (statusCode instanceof Error) throw statusCode;

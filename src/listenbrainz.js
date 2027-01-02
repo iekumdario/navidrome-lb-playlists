@@ -99,6 +99,30 @@ function getPlaylistSongs(mbid, token) {
   });
 }
 
+const toSong = (r) => ({
+  name: r.track_name,
+  mbid: r.recording_mbid || undefined,
+  artist: r.artist_name,
+  album: r.release_name,
+});
+
+/**
+ * Top recordings of an earlier year, from its "Year in Music" report. ListenBrainz gives up to 50 songs.
+ * Returns [SongRef], empty when the report has none, or null when the server has no report for that year (404).
+ * Only ask for users that exist: an unknown user is a 404 too.
+ */
+function getYearRecordings(lbUser, server, year) {
+  let data;
+  try {
+    data = get("/stats/user/" + encodeURIComponent(lbUser) + "/year-in-music/" + year, server);
+  } catch (e) {
+    if (e instanceof ListenBrainzError && e.statusCode === 404) return null;
+    throw e;
+  }
+  const report = data && data.payload && data.payload.data;
+  return ((report && report.top_recordings) || []).map(toSong);
+}
+
 /**
  * Top recordings from the stats of ListenBrainz, or of a server with the same API.
  * range: "all_time" | "month" (previous calendar month) | "year" (previous calendar year) | ...
@@ -116,13 +140,8 @@ function getTopRecordings(lbUser, server, range, count) {
     fromTs: p.from_ts,
     toTs: p.to_ts,
     lastUpdated: p.last_updated,
-    songs: (p.recordings || []).map((r) => ({
-      name: r.track_name,
-      mbid: r.recording_mbid || undefined,
-      artist: r.artist_name,
-      album: r.release_name,
-    })),
+    songs: (p.recordings || []).map(toSong),
   };
 }
 
-module.exports = { ListenBrainzError, listenBrainz, statsServer, cleanText, userExists, listCreatedForPlaylists, getPlaylistSongs, getTopRecordings };
+module.exports = { ListenBrainzError, listenBrainz, statsServer, cleanText, userExists, listCreatedForPlaylists, getPlaylistSongs, getTopRecordings, getYearRecordings };

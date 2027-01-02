@@ -25,7 +25,7 @@ What each run does:
 - **"Created for you" playlists:** imported as soon as ListenBrainz publishes one the plugin hasn't imported yet. A late Weekly Jams is picked up the day it appears.
 - **Monthly and yearly playlists:** built once per month or year. With the ListenBrainz source, they're only built once the stats cover the expected period: On Repeat needs last month, Wrapped needs last year, and Top 100 needs stats computed this month. ListenBrainz stats often lag by a couple of weeks. Until they catch up, the plugin logs the period the stats still cover and checks again the next day.
 
-With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per daily run (account check + playlist list), and another 2 for the run 12 hours later if they have Daily Jams, Weekly Jams or Weekly Exploration turned on. Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. With your own stats server, the stats requests and one more user check go there instead. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
+With the defaults, the plugin makes no ListenBrainz requests at all: the ListenBrainz playlists are off and every other playlist uses Navidrome data. A user with any ListenBrainz playlist or source turned on costs 2 ListenBrainz requests per daily run (account check + playlist list), and another 2 for the run 12 hours later if they have Daily Jams, Weekly Jams or Weekly Exploration turned on. Add 1 for each new "created for you" playlist, and 1 for each monthly or yearly playlist that is due and uses the ListenBrainz source. Wrapped from ListenBrainz also takes up to 5 per run until every earlier year has been tried once. With your own stats server, the stats requests and one more user check go there instead. Stats requests ask for twice the playlist size, so songs that aren't in your library don't leave the playlist short.
 
 Wrapped year boundaries are UTC.
 
@@ -126,7 +126,14 @@ If a user's ListenBrainz account doesn't exist, the plugin logs a warning and sk
 
 About 30 seconds after the plugin is enabled, it runs every generator once. After that it follows the schedules above.
 
-That first run (and the first run after re-enabling the plugin) also builds a Wrapped playlist for every earlier year the user has plays in, from the year before last back to the year of their first play. Years that already have a playlist are left alone, and years without plays are skipped. This backfill needs the Navidrome source.
+That first run (and the first run after re-enabling the plugin) also builds a Wrapped playlist for every earlier year the user has plays in, from the year before last back to the year of their first play. Years that already have a playlist are left alone, and years without plays are skipped.
+
+With the ListenBrainz source, earlier years come from ListenBrainz's yearly reports ("Year in Music"), back to 2002:
+
+- **They have at most 50 songs per year,** so these playlists are shorter. [Your own stats server](#use-your-own-stats-server) may offer more.
+- **The plugin asks for 5 years per daily run,** so it can take about a week to go through them all. Your own stats server is asked for all years at once.
+- **Years without listens** are not asked for again. A year without a report, or with too few songs in your library, is tried again the next month, or when you re-enable the plugin.
+- **Years that already have a Wrapped playlist are left alone,** also if it was made from Navidrome data.
 
 ### Use your own stats server
 
@@ -142,7 +149,7 @@ ListenBrainz can take weeks to calculate stats. If a server on your home network
 - **If it is down or doesn't know the user,** existing playlists stay as they are and the plugin tries again on the next daily run.
 - **Changing the address** rebuilds those playlists on the next run.
 
-The server has to answer `GET /1/user/<name>/listen-count` and `GET /1/stats/user/<name>/recordings?range=<all_time|month|year>&count=<n>`, with periods in UTC.
+The server has to answer `GET /1/user/<name>/listen-count` and `GET /1/stats/user/<name>/recordings?range=<all_time|month|year>&count=<n>`, with periods in UTC. For Wrapped of earlier years it also needs `GET /1/stats/user/<name>/year-in-music/<year>` with `top_recordings`.
 
 ## Debugging
 
@@ -154,7 +161,7 @@ The server has to answer `GET /1/user/<name>/listen-count` and `GET /1/stats/use
 ## Known limitations and open questions
 
 - **Smart playlists:** a plugin can't create Navidrome smart playlists, because neither the Subsonic API nor the plugin host services support playlist rules. Instead, the "Navidrome" stats source reads play history through the `scrobbleRetriever` service and rewrites normal playlists on a schedule.
-- **ListenBrainz Wrapped:** ListenBrainz stats only cover the previous calendar year. With the Navidrome source, Wrapped is also backfilled for every earlier year in the user's history (see above). ListenBrainz offers no stats for older years, so the ListenBrainz source can't backfill.
+- **ListenBrainz Wrapped:** last year's playlist has up to 100 songs, but earlier years at most 50, because that is all ListenBrainz's yearly reports contain.
 - **On Repeat:** with the ListenBrainz source, this uses the previous calendar month. With the Navidrome source, it uses the last 30 days.
 - **Configuration access:** only admins can edit plugin settings, so users can't choose their own playlists.
 - **Long runs:** a large library or many users could make one scheduler callback slow. If that happens, move the per-user work into the `taskqueue` service.
