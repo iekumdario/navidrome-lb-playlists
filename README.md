@@ -84,6 +84,10 @@ npm install
 npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
 ```
 
+The package contains the version and the commit it was built from, such as `1.0.0+7b9a933`. Navidrome shows it on the plugin's page. `.dirty` at the end means there were uncommitted changes.
+
+To try a build that isn't released yet, open its run under [Actions](https://github.com/iekumdario/navidrome-lb-playlists/actions) and download the artifact, for example `lb-playlists-1.0.0-7b9a933.zip`. Unzip it to get `lb-playlists.ndp`.
+
 ## Install and configure
 
 1. Turn plugins on in `navidrome.toml`:
@@ -96,6 +100,16 @@ npm run package    # writes dist/plugin.wasm and dist/lb-playlists.ndp
    You can use environment variables instead: `ND_PLUGINS_ENABLED=true`, and so on.
 2. Download `lb-playlists.ndp` from the [latest release](https://github.com/iekumdario/navidrome-lb-playlists/releases/latest) (or build it, see above) and copy it into `<DataFolder>/plugins/`. Navidrome uses the file name as the plugin ID, so don't rename it. Each release also has an `lb-playlists.ndp.sha256` checksum.
 3. In the Navidrome web UI, open the plugin settings. Turn on "Allow all users" or pick specific users, then enable the plugin.
+
+### Update
+
+1. Replace `lb-playlists.ndp` in the `plugins` folder with the new one. Keep the file name: with another name, Navidrome treats it as a new plugin, without your settings, and creates the playlists a second time. Overwrite the old file instead of deleting it first: if Navidrome notices that it's gone, it forgets the settings.
+2. In Navidrome's **Plugins** list, press **Rescan**, or restart Navidrome. Until then it keeps using the old version. With `AutoReload = true` this step isn't needed.
+3. Enable the plugin again. Navidrome disables a plugin when its file changes, but keeps its settings.
+
+The version on the plugin's page tells you which build is in use.
+
+### Settings
 
 Four plugin-wide settings apply to all users:
 
@@ -133,7 +147,7 @@ The server has to answer `GET /1/user/<name>/listen-count` and `GET /1/stats/use
 ## Debugging
 
 - **Logs:** all `console.*` output goes to Navidrome's log, tagged `plugin=lb-playlists`. Filter on that tag.
-- **Fast iteration:** with `AutoReload = true`, run `npm run package` and copy the `.ndp` again. Navidrome reloads the plugin, which runs `nd_on_init` and triggers the 30-second initial run.
+- **Fast iteration:** with `AutoReload = true`, run `npm run package` and copy the `.ndp` again, then enable the plugin again, as Navidrome disables it when the file changes. That runs `nd_on_init` and triggers the 30-second initial run.
 - **Testing logic:** the WASM runtime can't run under Node, but the modules are plain CommonJS. You can unit-test them in Node by stubbing the `Host`, `Memory` and `Config` globals.
 - **Runtime limits:** ES2020 only. There's no `setTimeout`, no Node or browser APIs, and HTTP calls are synchronous through Navidrome's `http_send`.
 

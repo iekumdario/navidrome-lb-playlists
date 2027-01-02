@@ -13,6 +13,8 @@ jobs:
   release:
     name: Build and publish
     runs-on: ubuntu-24.04
+    env:
+      BUILD_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -37,7 +39,8 @@ jobs:
       - name: Check the package
         run: |
           test -s dist/plugin.wasm
-          unzip -l dist/lb-playlists.ndp | grep -E 'manifest.json|plugin.wasm'
+          unzip -l dist/lb-playlists.ndp | grep plugin.wasm
+          unzip -p dist/lb-playlists.ndp manifest.json | grep -F "\"version\": \"$(node scripts/build-version.js)\""
       - name: Checksum
         run: cd dist && sha256sum lb-playlists.ndp > lb-playlists.ndp.sha256
       - name: Create the release

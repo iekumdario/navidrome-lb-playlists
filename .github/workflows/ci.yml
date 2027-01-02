@@ -24,6 +24,9 @@ jobs:
   build:
     name: WASM build
     runs-on: ubuntu-24.04
+    env:
+      # On a pull request, github.sha is a temporary merge commit that isn't in the history.
+      BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -38,9 +41,13 @@ jobs:
       - name: Check the package
         run: |
           test -s dist/plugin.wasm
-          unzip -l dist/lb-playlists.ndp | grep -E 'manifest.json|plugin.wasm'
+          unzip -l dist/lb-playlists.ndp | grep plugin.wasm
+          unzip -p dist/lb-playlists.ndp manifest.json | grep -F "\"version\": \"$(node scripts/build-version.js)\""
+      - name: Name the download after the version and commit
+        id: build
+        run: echo "name=lb-playlists-$(node scripts/build-version.js --file)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: lb-playlists.ndp
+          name: ${{ steps.build.outputs.name }} # GitHub adds .zip; the .ndp inside must keep its name
           path: dist/lb-playlists.ndp
           if-no-files-found: error
